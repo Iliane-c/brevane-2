@@ -24,16 +24,16 @@ RENEWAL_NOTICE_DAYS = 60
 FAST_DAYS = 1  # an invoice issued the day after the visit is not a leak
 
 AGENTS = {  # key -> (agent name, team that approves)
-    "invoice": ("Agent Facture", "Facturation"),
-    "warranty": ("Agent Garantie", "Achats"),
-    "dispute": ("Agent Anti-litige", "Facturation"),
-    "fgas": ("Agent F-gas", "Planification"),
-    "quote": ("Agent Devis", "ADV"),
-    "renewal": ("Agent Contrats", "Gestion contrats"),
+    "invoice": ("Invoice agent", "Billing"),
+    "warranty": ("Warranty agent", "Purchasing"),
+    "dispute": ("Dispute agent", "Billing"),
+    "fgas": ("F-gas agent", "Scheduling"),
+    "quote": ("Quote agent", "Sales admin"),
+    "renewal": ("Contracts agent", "Contracts desk"),
 }
-CATS = {"cash": "Cash protégé", "dso": "Encaissement accéléré", "pipe": "Pipeline"}
-TYPE_FR = {"repair": "dépannage", "return": "retour pièce", "leak_check": "contrôle d'étanchéité",
-           "preventive": "visite préventive", "installation": "installation", "quote_visit": "visite avant devis"}
+CATS = {"cash": "Cash protected", "dso": "Faster payment", "pipe": "Pipeline"}
+TYPE_FR = {"repair": "repair", "return": "return visit", "leak_check": "leak check",
+           "preventive": "preventive visit", "installation": "installation", "quote_visit": "pre-quote visit"}
 
 
 @lru_cache
@@ -74,25 +74,25 @@ def events(fgas_accept: float = 0.5) -> pd.DataFrame:
     # 1. Invoice drafted at day 0 from the field report
     for r in nov[nov["billable_ht"] > 0].itertuples():
         day = r.date.normalize()
-        src = ("interventions_lyon.csv · bon papier" if r.site == "Lyon"
-               else f"interventions_idf.csv · rapport {'app' if r.capture == 'app' else 'papier'}")
+        src = ("interventions_lyon.csv · paper slip" if r.site == "Lyon"
+               else f"interventions_idf.csv · {'app' if r.capture == 'app' else 'paper'} report")
         proof = [f"{src} {r.job_id}"]
         if r.site == "Lyon" and pd.notna(getattr(r, "keyed_in", pd.NaT)):
-            proof.append(f"ressaisi dans EBP +{max(0, (r.keyed_in - day).days)} j")
+            proof.append(f"keyed into EBP +{max(0, (r.keyed_in - day).days)} d")
         if r.job_id in dups:
-            proof.append("ligne exportée en double, neutralisée")
+            proof.append("duplicate export row, neutralised")
         if r.billed and pd.notna(r.invoice_date):
             delay = max(0, (r.invoice_date - day).days)
             if delay <= FAST_DAYS:
                 continue  # invoiced on time: no leak
-            proof.append(f"facture {r.invoice} émise +{delay} j")
-            cat, eur, real = "dso", float(r.invoiced_ht), f"facturé {delay} j plus tard"
+            proof.append(f"invoice {r.invoice} issued +{delay} d")
+            cat, eur, real = "dso", float(r.invoiced_ht), f"invoiced {delay} days later"
         else:
-            proof.append("aucune facture Sage/EBP au 01/12")
-            cat, eur, real, delay = "cash", float(r.billable_ht), "jamais facturé à ce jour", None
+            proof.append("no Sage/EBP invoice on 01/12")
+            cat, eur, real, delay = "cash", float(r.billable_ht), "never invoiced to date", None
         rows.append({"day": day, "ag": "invoice", "cat": cat, "site": r.site, "client": r.client, "eur": eur,
                      "days": delay, "real": real, "proof": " · ".join(proof),
-                     "label": f"Brouillon de facture · {TYPE_FR.get(r.type, r.type)} · {_techs().get(r.tech, r.tech)}"})
+                     "label": f"Draft invoice · {TYPE_FR.get(r.type, r.type)} · {_techs().get(r.tech, r.tech)}"})
 
     # 2. Warranty claim prepared before the 60-day limit
     w = leaks.warranty_opportunities()
@@ -100,10 +100,10 @@ def events(fgas_accept: float = 0.5) -> pd.DataFrame:
     for r in w.itertuples():
         months = WARRANTY_MONTHS.get(r.eq_brand, 12)
         rows.append({"day": r.date.normalize(), "ag": "warranty", "cat": "cash", "site": r.site, "client": r.client,
-                     "eur": float(r.claim_value), "days": None, "real": "aucune demande déposée",
-                     "proof": f"pieces_utilisees.csv · {r.ref_piece} sur {r.equipment_id} · mise en service "
-                              f"{r.date_mise_en_service:%m/%Y} (garantie {months} mois) · absente de garanties_constructeur.csv",
-                     "label": f"Demande de garantie {r.eq_brand} · limite {r.deadline:%d/%m}"})
+                     "eur": float(r.claim_value), "days": None, "real": "no claim filed",
+                     "proof": f"pieces_utilisees.csv · {r.ref_piece} on {r.equipment_id} · in service since "
+                              f"{r.date_mise_en_service:%m/%Y} ({months}-month warranty) · missing from garanties_constructeur.csv",
+                     "label": f"{r.eq_brand} warranty claim · deadline {r.deadline:%d/%m}"})
 
     # 3. Invoice blocked because the contract covers the job
     wb = leaks.wrongly_billed()
@@ -111,9 +111,9 @@ def events(fgas_accept: float = 0.5) -> pd.DataFrame:
     for r in wb.itertuples():
         src = "factures_lyon_ebp.csv" if r.site == "Lyon" else "factures_idf_sage.csv"
         rows.append({"day": r.date.normalize(), "ag": "dispute", "cat": "cash", "site": r.site, "client": r.client,
-                     "eur": float(r.invoiced_ht), "days": None, "real": "facture envoyée, contestée par le client",
-                     "proof": f"{src} · {r.invoice} · contrat {r.tier} actif à la date de {r.job_id}",
-                     "label": "Facture bloquée avant envoi : acte couvert par le contrat"})
+                     "eur": float(r.invoiced_ht), "days": None, "real": "invoice sent, disputed by the customer",
+                     "proof": f"{src} · {r.invoice} · {r.tier} contract active on the date of {r.job_id}",
+                     "label": "Invoice stopped before sending: work covered by the contract"})
 
     # 4. F-gas check proposed while the van is already on site
     ob = fgas.obligations()
@@ -122,12 +122,12 @@ def events(fgas_accept: float = 0.5) -> pd.DataFrame:
     first = nov[nov["client"].isin(hot.index)].sort_values("date").drop_duplicates("client")
     for r in first.itertuples():
         h = hot.loc[r.client]
-        last = f"dernier contrôle {h['last']:%m/%Y}" if pd.notna(h["last"]) else "aucun contrôle enregistré"
+        last = f"last check {h['last']:%m/%Y}" if pd.notna(h["last"]) else "no check on record"
         rows.append({"day": r.date.normalize(), "ag": "fgas", "cat": "pipe", "site": r.site, "client": r.client,
-                     "eur": float(h["eur"]) * fgas_accept, "days": None, "real": "contrôle jamais proposé",
+                     "eur": float(h["eur"]) * fgas_accept, "days": None, "real": "check never offered",
                      "proof": f"parc_equipements.csv · {int(h['machines'])} machine(s) ≥ 5 t CO₂e · {last} · "
-                              f"technicien sur place ({r.job_id})",
-                     "label": f"Contrôle d'étanchéité obligatoire · {h['t']:.0f} t CO₂e"})
+                              f"technician on site ({r.job_id})",
+                     "label": f"Mandatory leak check · {h['t']:.0f} t CO₂e"})
 
     # 5. Quote born from a visit, sent the same day
     q = pd.read_csv(DATA / "commerce/devis.csv")
@@ -138,18 +138,18 @@ def events(fgas_accept: float = 0.5) -> pd.DataFrame:
     fast = acc.iloc[0, 1]
     for r in q.itertuples():
         delay = ((r.de if pd.notna(r.de) else AS_OF) - r.dd).days
-        bucket = ("0-2 j" if delay <= 2 else "3-7 j" if delay <= 7 else "8-14 j" if delay <= 14
-                  else "15-30 j" if delay <= 30 else "> 30 j")
+        bucket = ("0-2 d" if delay <= 2 else "3-7 d" if delay <= 7 else "8-14 d" if delay <= 14
+                  else "15-30 d" if delay <= 30 else "> 30 d")
         amt = float(pd.to_numeric(r.montant_ht, errors="coerce") or 0)
         uplift = amt * (fast - rate.get(bucket, 0))
         if uplift <= 0:
             continue
         rows.append({"day": r.dd.normalize(), "ag": "quote", "cat": "pipe",
                      "site": "Paris" if r.agence == "Gennevilliers" else "Lyon", "client": r.client_ref, "eur": uplift,
-                     "days": delay, "real": f"envoyé après {delay} j" if pd.notna(r.de) else f"toujours pas envoyé ({delay} j)",
-                     "proof": (f"devis.csv · {r.devis_id} · {amt:,.0f} € HT · acceptation {fast:.0%} sous 2 j contre "
-                               f"{rate.get(bucket, 0):.0%} à {bucket}").replace(",", " "),
-                     "label": f"Devis « {str(r.objet)[:55]} » prêt le jour de la visite"})
+                     "days": delay, "real": f"sent after {delay} days" if pd.notna(r.de) else f"still not sent ({delay} days)",
+                     "proof": (f"devis.csv · {r.devis_id} · €{amt:,.0f} excl. VAT · {fast:.0%} accepted within 2 days vs "
+                               f"{rate.get(bucket, 0):.0%} at {bucket}"),
+                     "label": f"Quote \"{str(r.objet)[:55]}\" ready on the day of the visit"})
 
     # 6. Express-renewal contract reaching D-60
     ct = contracts().copy()
@@ -161,9 +161,9 @@ def events(fgas_accept: float = 0.5) -> pd.DataFrame:
     ct = ct[ct["statut"].eq("actif") & ct["reconduction"].eq("expresse") & (ct["notice"] >= START) & (ct["notice"] < END)]
     for r in ct.itertuples():
         rows.append({"day": r.notice.normalize(), "ag": "renewal", "cat": "pipe", "site": r.site, "client": r.client_ref,
-                     "eur": float(r.prix_annuel_ht), "days": None, "real": "aucune proposition envoyée",
-                     "proof": f"contrats_maintenance.csv · {r.contrat_id} · reconduction expresse · échéance {r.ann:%d/%m/%Y}",
-                     "label": f"Proposition de renouvellement {r.formule} · {int(r.nb_equipements)} machines"})
+                     "eur": float(r.prix_annuel_ht), "days": None, "real": "no offer sent",
+                     "proof": f"contrats_maintenance.csv · {r.contrat_id} · express renewal · ends {r.ann:%d/%m/%Y}",
+                     "label": f"{r.formule} renewal offer · {int(r.nb_equipements)} machines"})
 
     ev = pd.DataFrame(rows)
     ev["client_name"] = ev["client"].map(_nm)
@@ -186,7 +186,7 @@ def payload(fgas_accept: float = 0.5, feed_per_day: int = 8) -> dict:
                  "city": r.city or r.site, "l": r.label, "eur": round(r.eur), "real": r.real, "proof": r.proof}
                 for r in pick.itertuples()]
         dj = nov[nov["date"].dt.normalize().eq(d)]
-        out.append({"d": d.strftime("%Y-%m-%d"), "dow": ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."][d.dayofweek],
+        out.append({"d": d.strftime("%Y-%m-%d"), "dow": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][d.dayofweek],
                     "jobs": int(len(dj)), "paris": int(dj["site"].eq("Paris").sum()), "lyon": int(dj["site"].eq("Lyon").sum()),
                     "n": int(len(e)), "by": e.groupby("ag").size().astype(int).to_dict(),
                     **{c: round(v) for c, v in cum.items()}, "feed": feed})

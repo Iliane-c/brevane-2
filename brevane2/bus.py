@@ -20,12 +20,12 @@ _lock = threading.Lock()
 
 # kind -> who acts next
 KINDS = {
-    "report": "Compte-rendu terrain",       # technician pressed "J'ai fini"
-    "draft": "Brouillon d'agent",           # an agent prepared an action, waiting for a human
-    "message": "Message client",            # sent to the customer channel
-    "reply": "Réponse client",              # the customer answered
-    "slot": "Créneau ajouté",               # a slot inserted in a technician's round
-    "decision": "Décision humaine",         # approved / refused, with amount
+    "report": "Field report",       # technician pressed "Done"
+    "draft": "Agent draft",           # an agent prepared an action, waiting for a human
+    "message": "Customer message",            # sent to the customer channel
+    "reply": "Customer reply",              # the customer answered
+    "slot": "Slot added",               # a slot inserted in a technician's round
+    "decision": "Human decision",         # approved / refused, with amount
 }
 
 

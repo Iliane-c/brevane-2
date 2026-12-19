@@ -98,7 +98,8 @@ def tomorrow(day: str = "2026-12-01") -> pd.DataFrame:
     van = pd.read_csv(DATA / "stock/stock_vehicules.csv")
     stock = van[van["quantite"] > 0].groupby("technicien")["ref"].agg(set).to_dict()
     shop = pd.read_csv(DATA / "stock/stock_magasins.csv").set_index("ref")
-    lib = catalog().set_index("ref")["libelle"].to_dict()
+    from brevane2.capture import en_label
+    lib = {k: en_label(v) for k, v in catalog().set_index("ref")["libelle"].to_dict().items()}
     m = _model()
     rows = []
     for r in plan.itertuples():

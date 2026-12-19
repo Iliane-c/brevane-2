@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0B0F17;--card:#111723;--card2:#151C2A;--line:#1F2937;--ink:#E5E7EB;--mut:#94A3B8;--dim:#64748B;
@@ -70,61 +70,61 @@ position:relative;animation:slide .35s ease-out}
 </style></head><body>
 <div class="wrap">
   <div class="top">
-    <div><div class="eyebrow" style="display:flex;align-items:center;gap:8px">__MARK__Replay en mode shadow · exports réels Paris et Lyon · novembre 2026</div>
-      <h1>Novembre rejoué : ce que Brévane OS aurait préparé, jour par jour</h1>
-      <div class="sub0">Chaque ligne cite sa source et la fuite d'origine. Rien n'est écrit dans Sage ou EBP : on compare avec ce qui s'est réellement passé.</div></div>
-    <div class="ctrl"><button class="btn ghost" id="speed">×1</button><button class="btn" id="play">▶ Rejouer novembre</button></div>
+    <div><div class="eyebrow" style="display:flex;align-items:center;gap:8px">__MARK__Shadow-mode replay · real Paris and Lyon exports · November 2026</div>
+      <h1>November replayed: what Brévane OS would have prepared, day by day</h1>
+      <div class="sub0">Every line cites its source and the original leak. Nothing is written to Sage or EBP: we compare with what really happened.</div></div>
+    <div class="ctrl"><button class="btn ghost" id="speed">×1</button><button class="btn" id="play">▶ Replay November</button></div>
   </div>
   <div class="cal" id="cal"></div>
   <div class="kpis">
-    <div class="k" style="--c:var(--cash)"><div class="l">Cash protégé</div><div class="v" id="k-cash">0 €</div><div class="s">jamais facturé, garanties, litiges évités</div></div>
-    <div class="k" style="--c:var(--dso)"><div class="l">Encaissement accéléré</div><div class="v" id="k-dso">0 €</div><div class="s">facturé le jour même au lieu de plusieurs jours après</div></div>
-    <div class="k" style="--c:var(--pipe)"><div class="l">Pipeline créé</div><div class="v" id="k-pipe">0 €</div><div class="s">F-gas, devis rapides, renouvellements</div></div>
-    <div class="k goal" style="--c:var(--ink)"><div class="l">Cash protégé + pipeline vs objectif annuel</div><div class="v" id="k-goal">0 %</div>
+    <div class="k" style="--c:var(--cash)"><div class="l">Cash protected</div><div class="v" id="k-cash">€0</div><div class="s">never invoiced, warranties, disputes avoided</div></div>
+    <div class="k" style="--c:var(--dso)"><div class="l">Faster payment</div><div class="v" id="k-dso">€0</div><div class="s">invoiced the same day instead of days later</div></div>
+    <div class="k" style="--c:var(--pipe)"><div class="l">Pipeline created</div><div class="v" id="k-pipe">€0</div><div class="s">F-gas, fast quotes, renewals</div></div>
+    <div class="k goal" style="--c:var(--ink)"><div class="l">Cash protected + pipeline vs yearly target</div><div class="v" id="k-goal">0%</div>
       <div class="bar"><div class="fill" id="fill"></div></div><div class="s" id="tgt"></div></div>
   </div>
   <div class="grid">
     <div class="left">
       <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0">
-        <div class="ch-h"><span>Cumul sur le mois</span><div class="leg"><span style="--c:var(--cash)"><i></i>Cash protégé</span>
-          <span style="--c:var(--dso)"><i></i>Encaissement accéléré</span><span style="--c:var(--pipe)"><i></i>Pipeline</span></div></div>
+        <div class="ch-h"><span>Running total for the month</span><div class="leg"><span style="--c:var(--cash)"><i></i>Cash protected</span>
+          <span style="--c:var(--dso)"><i></i>Faster payment</span><span style="--c:var(--pipe)"><i></i>Pipeline</span></div></div>
         <svg id="chart" style="width:100%;flex:1;min-height:120px;margin-top:8px;display:block"></svg>
       </div>
       <div class="agents" id="agents"></div>
     </div>
     <div class="card feedwrap">
-      <div class="fh"><div class="t">Brouillons préparés par les agents</div><div class="shadow">MODE SHADOW · validation humaine</div></div>
+      <div class="fh"><div class="t">Drafts prepared by the agents</div><div class="shadow">SHADOW MODE · human approval</div></div>
       <div class="today" id="today">&nbsp;</div>
       <div class="feed" id="feed"></div>
     </div>
   </div>
   <div class="end" id="end"><div class="endc">
-    <div class="eyebrow">Novembre 2026 · rejoué sur les exports réels</div>
+    <div class="eyebrow">November 2026 · replayed on the real exports</div>
     <h2 id="endh"></h2>
     <div class="kk">
-      <div style="--c:var(--cash)"><b id="e1"></b><span>de cash protégé : interventions jamais facturées, garanties non réclamées, factures contestées</span></div>
-      <div style="--c:var(--dso)"><b id="e2"></b><span>facturés <b id="e2d" style="display:inline;font:inherit;color:var(--dso)"></b> plus tôt en moyenne : le bon papier ne bloque plus la facture</span></div>
-      <div style="--c:var(--pipe)"><b id="e3"></b><span>de pipeline : contrôles F-gas, devis envoyés le jour même, contrats à renouveler</span></div>
+      <div style="--c:var(--cash)"><b id="e1"></b><span>cash protected: jobs never invoiced, unclaimed warranties, disputed invoices</span></div>
+      <div style="--c:var(--dso)"><b id="e2"></b><span>invoiced <b id="e2d" style="display:inline;font:inherit;color:var(--dso)"></b> earlier on average: the paper slip no longer holds up the invoice</span></div>
+      <div style="--c:var(--pipe)"><b id="e3"></b><span>pipeline: F-gas checks, same-day quotes, contracts to renew</span></div>
     </div>
     <p id="endp"></p>
-    <button class="btn ghost" id="again" style="margin-top:16px">Revoir</button>
+    <button class="btn ghost" id="again" style="margin-top:16px">Watch again</button>
   </div></div>
 </div>
 <script>
 const D = __DATA__;
-const fmt = v => Math.round(v).toLocaleString('fr-FR').replace(/\u202f|\u00a0| /g, '\u00a0') + '\u00a0€';
+const fmt = v => '€' + Math.round(v).toLocaleString('en-US');
 const days = D.days, N = days.length, CATS = ['cash', 'dso', 'pipe'];
 const COL = {cash: '#34D399', dso: '#60A5FA', pipe: '#FBBF24'};
-document.getElementById('tgt').textContent = 'objectif plan de sauvegarde : ' + fmt(D.target) + ' par an';
+document.getElementById('tgt').textContent = 'safeguard plan target: ' + fmt(D.target) + ' per year';
 const cal = document.getElementById('cal');
 days.forEach((d, i) => { const e = document.createElement('div'); const dt = new Date(d.d);
-  e.innerHTML = `${dt.getDate()}<small>${d.dow}</small>`; if (d.dow === 'sam.' || d.dow === 'dim.') e.classList.add('we');
+  e.innerHTML = `${dt.getDate()}<small>${d.dow}</small>`; if (d.dow === 'Sat' || d.dow === 'Sun') e.classList.add('we');
   e.onclick = () => { stop(); show(i, true); }; cal.appendChild(e); });
 const AGC = {invoice: 'cash', warranty: 'cash', dispute: 'cash', fgas: 'pipe', quote: 'pipe', renewal: 'pipe'};
 const order = ['invoice', 'warranty', 'dispute', 'fgas', 'quote', 'renewal'];
 const agEl = document.getElementById('agents');
 order.forEach(k => agEl.insertAdjacentHTML('beforeend', `<div class="ag" id="ag-${k}" style="--c:${COL[AGC[k]]}"><div class="n">${D.agents[k].n}</div>
-  <div class="h">validé par ${D.agents[k].h}</div><div class="row"><span class="c" id="c-${k}">0</span><span class="e" id="v-${k}"></span></div></div>`));
+  <div class="h">approved by ${D.agents[k].h}</div><div class="row"><span class="c" id="c-${k}">0</span><span class="e" id="v-${k}"></span></div></div>`));
 const svg = document.getElementById('chart'); let W = 640, H = 200;
 function size() { const r = svg.getBoundingClientRect(); W = Math.max(200, r.width); H = Math.max(100, r.height); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); }
 const maxV = (days[N - 1].cash + days[N - 1].dso + days[N - 1].pipe) * 1.06;
@@ -151,8 +151,8 @@ let cur = -1, timer = null, speed = 1;
 const feed = document.getElementById('feed');
 function card(f) { const c = COL[f.cat]; return `<div class="ev" style="--c:${c}"><div style="min-width:0">
   <div class="who">${f.c} <span>· ${f.city}</span></div><div class="lbl">${f.n} · ${f.l}</div>
-  <div class="pf">${f.proof}</div><div class="re">Réel : ${f.real}</div></div>
-  <div class="amt"><b>${fmt(f.eur)}${f.ag === 'renewal' ? '/an' : ''}</b><span class="tag">${D.cats[f.cat]}</span><div class="who2">à valider · ${f.h}</div></div></div>`; }
+  <div class="pf">${f.proof}</div><div class="re">Actual: ${f.real}</div></div>
+  <div class="amt"><b>${fmt(f.eur)}${f.ag === 'renewal' ? '/yr' : ''}</b><span class="tag">${D.cats[f.cat]}</span><div class="who2">to approve · ${f.h}</div></div></div>`; }
 function show(i, instant) {
   cur = i; const d = days[i]; const ms = instant ? 1 : 550 / speed;
   [...cal.children].forEach((c, j) => { c.classList.toggle('done', j < i); c.classList.toggle('now', j === i); });
@@ -161,24 +161,24 @@ function show(i, instant) {
   document.getElementById('k-goal').textContent = Math.round(pct * 100) + ' %';
   document.getElementById('fill').style.width = Math.min(100, pct * 100) + '%';
   const cnt = {}; order.forEach(k => cnt[k] = 0); for (let j = 0; j <= i; j++) for (const [k, n] of Object.entries(days[j].by)) cnt[k] += n;
-  order.forEach(k => { document.getElementById('c-' + k).textContent = cnt[k].toLocaleString('fr-FR');
-    const t = D.by_ag[k] || {n: 0, eur: 0}; document.getElementById('v-' + k).textContent = t.n && cnt[k] ? fmt(t.eur * cnt[k] / t.n) + (k === 'renewal' ? '/an' : '') : '';
+  order.forEach(k => { document.getElementById('c-' + k).textContent = cnt[k].toLocaleString('en-US');
+    const t = D.by_ag[k] || {n: 0, eur: 0}; document.getElementById('v-' + k).textContent = t.n && cnt[k] ? fmt(t.eur * cnt[k] / t.n) + (k === 'renewal' ? '/yr' : '') : '';
     document.getElementById('ag-' + k).classList.toggle('fire', !!d.by[k]); });
   const dt = new Date(d.d);
-  document.getElementById('today').innerHTML = `<b>${d.dow} ${dt.getDate()} nov.</b> · ${d.jobs ? d.jobs + ' interventions terminées (Paris ' + d.paris + ', Lyon ' + d.lyon + ')' : 'pas d\'intervention'} · <b>${d.n}</b> brouillons`;
+  document.getElementById('today').innerHTML = `<b>${d.dow} ${dt.getDate()} Nov</b> · ${d.jobs ? d.jobs + ' jobs finished (Paris ' + d.paris + ', Lyon ' + d.lyon + ')' : 'no jobs'} · <b>${d.n}</b> drafts`;
   drawChart(i);
   if (!d.feed.length) return;
   feed.innerHTML = '';
   if (instant) { d.feed.forEach(f => feed.insertAdjacentHTML('beforeend', card(f))); return; }
   d.feed.forEach((f, k) => setTimeout(() => { if (cur === i) feed.insertAdjacentHTML('afterbegin', card(f)); }, k * 70 / speed));
 }
-function stop() { clearInterval(timer); timer = null; document.getElementById('play').textContent = '▶ Reprendre'; }
-function finish() { stop(); document.getElementById('play').textContent = '▶ Rejouer novembre';
+function stop() { clearInterval(timer); timer = null; document.getElementById('play').textContent = '▶ Resume'; }
+function finish() { stop(); document.getElementById('play').textContent = '▶ Replay November';
   const T = D.totals;
-  document.getElementById('endh').textContent = `En un mois : ${fmt(T.cash)} protégés, ${fmt(T.dso)} encaissés plus tôt et ${fmt(T.pipe)} de pipeline, sans embauche.`;
+  document.getElementById('endh').textContent = `In one month: ${fmt(T.cash)} protected, ${fmt(T.dso)} collected earlier and ${fmt(T.pipe)} of pipeline, with no new hire.`;
   document.getElementById('e1').textContent = fmt(T.cash); document.getElementById('e2').textContent = fmt(T.dso);
-  document.getElementById('e2d').textContent = String(D.dso_days).replace('.', ',') + ' jours'; document.getElementById('e3').textContent = fmt(T.pipe);
-  document.getElementById('endp').textContent = `${D.n_events.toLocaleString('fr-FR')} brouillons sur ${D.n_jobs.toLocaleString('fr-FR')} interventions terminées. ${D.dups} lignes exportées en double neutralisées avant calcul. Là où vos équipes ont facturé, les agents trouvent le même montant dans ${String(D.agree).replace('.', ',')} % des cas (${D.agree_n.toLocaleString('fr-FR')} factures). Chaque brouillon est validé par une personne, puis tracé.`;
+  document.getElementById('e2d').textContent = String(D.dso_days) + ' days'; document.getElementById('e3').textContent = fmt(T.pipe);
+  document.getElementById('endp').textContent = `${D.n_events.toLocaleString('en-US')} drafts from ${D.n_jobs.toLocaleString('en-US')} finished jobs. ${D.dups} duplicate export rows neutralised before any calculation. Where your teams did invoice, the agents find the same amount in ${D.agree}% of cases (${D.agree_n.toLocaleString('en-US')} invoices). Every draft is approved by a person, then logged.`;
   document.getElementById('end').classList.add('on'); }
 function play() { document.getElementById('end').classList.remove('on');
   if (timer) { stop(); return; } if (cur >= N - 1) cur = -1;
@@ -190,7 +190,7 @@ document.getElementById('again').onclick = () => { cur = -1; play(); };
 document.getElementById('speed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; document.getElementById('speed').textContent = '×' + speed;
   if (timer) { clearInterval(timer); timer = null; play(); } };
 drawChart(-1); window.addEventListener('resize', () => drawChart(cur));
-feed.innerHTML = `<div class="intro"><div class="steps"><span>Intervention terminée</span><span>Rapprochement client, machine, contrat</span><span>Brouillon</span><span>Validation humaine</span></div>
-  ${D.n_jobs.toLocaleString('fr-FR')} interventions réelles de novembre, ${D.n_events.toLocaleString('fr-FR')} fuites détectées.<br>Lancez le replay pour voir chaque brouillon avec sa preuve.</div>`;
+feed.innerHTML = `<div class="intro"><div class="steps"><span>Job finished</span><span>Customer, machine and contract matched</span><span>Draft</span><span>Human approval</span></div>
+  ${D.n_jobs.toLocaleString('en-US')} real November jobs, ${D.n_events.toLocaleString('en-US')} leaks detected.<br>Start the replay to see each draft with its proof.</div>`;
 if (D.autoplay) setTimeout(play, 400);
 </script></body></html>

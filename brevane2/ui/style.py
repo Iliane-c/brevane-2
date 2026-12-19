@@ -254,9 +254,13 @@ h1, h2, h3, h4 {font-family: Inter, system-ui, sans-serif !important; letter-spa
 .st-key-t_done button {box-shadow: 0 8px 24px rgba(0,0,0,.5);}
 .vleg {display:flex; gap:14px; font-size:12px; color:#94A3B8; margin: 8px 0 10px;}
 .vleg span::before {content:""; display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px;}
-.vleg .ok::before {background:#34D399;} .vleg .ld::before {background:#FBBF24;} .vleg .or::before {background:#F87171;}
+.vleg .ok::before {background:#34D399;} .vleg .ld::before {background:#FBBF24;} .vleg .or::before {background:transparent; border:1.5px dashed #F87171; box-sizing:border-box;}
 .vhead {display:flex; flex-direction:column; margin-bottom:6px;} .vhead b {color:#E5E7EB; font-size:14.5px;}
 .vhead span {color:#94A3B8; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.vhead .vt {display:flex; justify-content:space-between; align-items:center;}
+.vhead .vc {display:flex; gap:6px;} .vhead .vc i {font-style:normal; font:600 11.5px 'JetBrains Mono',monospace; padding:2px 8px; border-radius:99px; border:1px solid;}
+.vhead .vc .ok {color:#34D399; border-color:#134E3A; background:#06231A;} .vhead .vc .ld {color:#FBBF24; border-color:#5C4310; background:#221805;}
+.vhead .vc .or {color:#F87171; border-color:#5B1E1E; background:#220C0C;}
 </style>"""
 
 
