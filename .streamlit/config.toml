@@ -11,5 +11,9 @@ headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500
 codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&display=swap"
 chartCategoricalColors = ["#34D399", "#60A5FA", "#FBBF24", "#F87171", "#94A3B8", "#A3E635", "#22D3EE"]
 
+[client]
+toolbarMode = "minimal"
+showSidebarNavigation = false
+
 [server]
 headless = true

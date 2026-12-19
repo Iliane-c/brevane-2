@@ -28,6 +28,12 @@ EUR = lambda v: f"{v:,.0f}\u00a0€".replace(",", "\u00a0")  # noqa: E731
 N = lambda v: f"{v:,}".replace(",", " ")  # noqa: E731
 
 
+def tip(text: str) -> str:
+    """Details on hover: the card stays one line, the proof is one mouse move away."""
+    safe = str(text).replace('"', "&quot;")
+    return f' <span class="tip" title="{safe}">ⓘ</span>'
+
+
 def kpi(col, label, value, sub="", tone=""):
     col.markdown(f'<div class="kpi {tone}"><div class="lab">{label}</div><div class="val">{value}</div>'
                  f'<div class="sub">{sub}</div></div>', unsafe_allow_html=True)
@@ -245,8 +251,7 @@ def live_feed():
         ready = [c_ for c_ in cands if c_[2] in low and 0 < c_[4] <= seuil
                  and not (c_[0] == "live" and c_[1]["data"].get("warning"))]
         check = [c_ for c_ in cands if c_ not in ready]
-        st.caption(f"Règle : brouillons de facture et de garantie de {seuil} € ou moins, conformes au contrat et à la grille, "
-                   "prêts à envoyer en un clic. Au-dessus, ou pour un devis, un contrat ou le F-gas : vérification avec la preuve.")
+        st.caption(f"Sous {seuil} €, factures et garanties conformes au contrat : prêtes à envoyer. Le reste : vérification avec la preuve.")
         if not cands:
             st.markdown('<div class="empty"><b>Tout est à jour.</b><br>Aucun brouillon en attente. Le prochain « J\'ai fini » '
                         "d'un technicien apparaîtra ici.</div>", unsafe_allow_html=True)
@@ -338,7 +343,7 @@ b, g = d["brief"], d["fgas"]
 # ------------------------------------------------------------------ header + navigation
 sp = spine.stats()  # not from the cached load(): new fields must appear without a restart
 PCT = lambda v: f"{v:.0%}".replace("%", " %")  # noqa: E731
-st.markdown(f"""<div class="bar">{brand.lockup("Chaque intervention terrain devient une facture, un contrat ou une garantie, validée par votre équipe", 40)}
+st.markdown(f"""<div class="bar">{brand.lockup("Du terrain à la facture, sans ressaisie", 40)}
   <div class="chips"><span class="chip">exports Paris et Lyon au <b>{AS_OF:%d/%m/%Y}</b></span>
   <span class="chip">mode <b>shadow</b> : rien n'est écrit dans Sage ou EBP</span></div></div>""", unsafe_allow_html=True)
 MAIN = ["Aujourd'hui", "Premier passage", "Un seul Brévane", "Novembre rejoué", "Plan de sauvegarde", "Détails"]
@@ -379,14 +384,11 @@ elif role == "Camion":
     hit = f"{rc['hit_rate'] * 100:.0f}"
     st.markdown(f"""<div class="today">
       <div class="tc"><div class="lab">Interventions qui sont des retours</div><div class="hn" style="color:#F87171">{PCT(rc['share'])}</div>
-        <div class="sub">{N(rc['returns'])} retours sur {N(rc['visits'])} interventions en 12 mois : le technicien est venu, la pièce
-        manquait, il revient. Environ {rc['trip_min']:.0f} min de trajet et {rc['onsite_min']:.0f} min sur place, jamais refacturés.</div></div>
+        <div class="sub">{N(rc['returns'])} déplacements en plus en 12 mois, pièce manquante{tip(f"{N(rc['returns'])} retours sur {N(rc['visits'])} interventions. Environ {rc['trip_min']:.0f} min de trajet et {rc['onsite_min']:.0f} min sur place, jamais refacturés.")}</div></div>
       <div class="tc"><div class="lab">Retours qu'on pouvait prévoir</div><div class="hn" style="color:#FBBF24">{hit} %</div>
-        <div class="sub">Test sur {N(rc['returns_tested'])} retours de juin à novembre 2026 : la pièce utilisée faisait partie des
-        {truck.TOP_K} pièces que l'agent aurait proposées, en n'apprenant que sur l'historique d'avant juin.</div></div>
+        <div class="sub">la bonne pièce était prévisible la veille{tip(f"Test sur {N(rc['returns_tested'])} retours de juin à novembre 2026 : la pièce utilisée faisait partie des {truck.TOP_K} pièces que l'agent aurait proposées, en n'apprenant que sur l'historique d'avant juin.")}</div></div>
       <div class="tc"><div class="lab">Capacité rendue aux équipes</div><div class="hn" style="color:#34D399">{N(int(round(rc['hours_freed'], -2)))} h</div>
-        <div class="sub">par an d'intervention libérées, soit le volume de travail de {rc['fte_freed']:.0f} techniciens
-        ({N(round(rc['tech_hours_year']))} h d'intervention par an et par technicien, mesurées). Sans embaucher.</div></div>
+        <div class="sub">par an, le travail de {rc['fte_freed']:.0f} techniciens, sans embaucher{tip(f"{N(round(rc['tech_hours_year']))} h d'intervention par an et par technicien, mesurées sur leurs trajets et temps sur place.")}</div></div>
     </div>""", unsafe_allow_html=True)
     st.markdown('<div class="exline"><span class="lab">Pourquoi</span> « Au premier passage on règle 9 pannes sur 10. Le reste, '
                 'c\'est des pièces spéciales. » Planificateur Paris · « Il n\'y a pas de base de pannes. Tout est dans la tête '
@@ -394,8 +396,7 @@ elif role == "Camion":
     st.write("")
     t = truck.tomorrow()
     st.markdown("##### Préparation des camions pour la tournée du 1er décembre")
-    st.caption("Chaque soir, l'Agent Camion lit les dépannages du lendemain, prédit les pièces probables à partir des "
-               "réparations passées sur la même machine, et vérifie le stock du camion. Le magasinier valide le chargement.")
+    st.caption("Chaque soir : les pièces probables de chaque dépannage, vérifiées dans le camion. Le magasinier valide.")
     loaded = {r["ref"] for r in bus.rows(kind="decision", limit=2000) if r["agent"] == "Agent Camion"}
     miss = t[~t["in_van"]]
     c = st.columns(3)
@@ -510,8 +511,7 @@ elif role == "En direct":
     st.markdown(f"""<div class="today">
       <div class="tc"><div class="lab">Manque à gagner par jour ouvré</div>
         <div class="hn" style="color:#FBBF24">{EUR(daily)}</div>
-        <div class="sub">6 fuites mesurées sur 12 mois : {EUR(workflows.total_gain())} par an, sur {sp['working_days_12m']} jours
-        d'intervention. Objectif de la sauvegarde : {EUR(workflows.SAFEGUARD_TARGET_EUR)} par an.</div></div>
+        <div class="sub">de travail qui ne devient pas du chiffre d'affaires{tip(f"6 fuites mesurées sur 12 mois : {EUR(workflows.total_gain())} par an, sur {sp['working_days_12m']} jours d'intervention.")}</div></div>
       <div class="tc"><div class="lab">La rupture entre le terrain et la facture</div>
         <div class="bars">
           <div class="br"><span>Paris · app mobile</span><div class="tr"><div style="width:{par * 100:.0f}%;background:#60A5FA"></div></div>
@@ -519,9 +519,9 @@ elif role == "En direct":
           <div class="br"><span>Lyon · bon papier</span><div class="tr"><div style="width:{lyo * 100:.0f}%;background:#F87171"></div></div>
             <b>{PCT(lyo)}</b><em>facturé à J+{sp['lyon_invoice_delay_days']:.0f}</em></div>
         </div>
-        <div class="sub">À Lyon, le bon est ressaisi dans EBP {sp['lyon_keyed_median_days']:.0f} jours après la visite.</div></div>
-      <div class="tc"><div class="lab">Confiance</div><div class="hn" style="color:#34D399">{agree_txt} %</div>
-        <div class="sub">d'accord avec vos équipes : sur {N(sp['agree_n'])} factures réellement émises, l'agent trouve le même montant.</div></div>
+        <div class="sub">À Lyon, le bon papier est ressaisi {sp['lyon_keyed_median_days']:.0f} jours après la visite</div></div>
+      <div class="tc"><div class="lab">Fiabilité</div><div class="hn" style="color:#34D399">{agree_txt} %</div>
+        <div class="sub">d'accord avec vos équipes sur les factures émises{tip(f"Sur {N(sp['agree_n'])} factures réellement émises, le moteur trouve le même montant à 1 € près.")}</div></div>
     </div>""", unsafe_allow_html=True)
     live_feed()
 
@@ -729,14 +729,11 @@ elif role == "Cockpit Marion":
           <text x="65" y="72" text-anchor="middle" fill="#E5E7EB" style="font:650 24px Inter,sans-serif">{pct * 100:.0f} %</text></svg>
           <div><div class="hn" style="margin:0">{EUR(res)}</div><div class="sub">de l'objectif de {EUR(workflows.SAFEGUARD_TARGET_EUR)}
           de résultat fixé par l'administratrice</div></div></div>
-        <div class="sub">Salaires inchangés (ni embauche, ni licenciement) : seul le coût des achats est déduit.</div></div>
+        <div class="sub">avec l'équipe actuelle{tip("Salaires inchangés (ni embauche, ni licenciement) : seul le coût des achats est déduit.")}</div></div>
       <div class="tc"><div class="lab">Trésorerie récupérée au 1er semestre 2027</div><div class="hn" style="color:#60A5FA">{EUR(cash['eur'].sum())}</div>
-        <div class="sub">{" · ".join(f"{r.label} : {EUR(r.eur)}" for r in cash.itertuples())}.
-        La banque a coupé le découvert : ce cash compte double.</div></div>
+        <div class="sub">factures oubliées, litiges débloqués, Lyon facturé plus tôt{tip(" · ".join(f"{r.label} : {EUR(r.eur)}" for r in cash.itertuples()))}</div></div>
       <div class="tc"><div class="lab">Capacité, sans embaucher</div><div class="hn" style="color:#34D399">{N(int(round(cap['freed_h'], -2)))} h / an</div>
-        <div class="sub">libérées en évitant les retours (≈ {cap['fte']:.0f} techniciens). Les contrôles F-gas en utilisent
-        {N(int(round(cap['fgas_h'], -2)))} h ({cap['check_min']:.0f} min chacun) : ce revenu ne coûte rien de plus.
-        Il reste {N(int(round(cap['left_h'], -2)))} h pour d'autres interventions.</div></div>
+        <div class="sub">le travail de {cap['fte']:.0f} techniciens, dont {N(int(round(cap['fgas_h'], -2)))} h pour les contrôles F-gas{tip(f"Heures libérées en évitant les retours. Les contrôles F-gas ({cap['check_min']:.0f} min chacun) en utilisent {N(int(round(cap['fgas_h'], -2)))} h : ce revenu ne coûte rien de plus. Il reste {N(int(round(cap['left_h'], -2)))} h.")}</div></div>
     </div>""", unsafe_allow_html=True)
     st.markdown("#### D'où vient le résultat")
     st.caption("Résultat = chiffre d'affaires calculé sur vos exports × part réalisée (hypothèse prudente, modifiable ci-dessus) "

@@ -209,6 +209,13 @@ h1, h2, h3, h4 {font-family: Inter, system-ui, sans-serif !important; letter-spa
 .pl .rbar {height:8px; background:#1F2937; border-radius:99px; overflow:hidden;} .pl .rbar div {height:100%; border-radius:99px;}
 .pl.tot {border-bottom:0;} .pl.tot .num {font-size:18px; color:#34D399;}
 @media (max-width: 900px) {.pl {grid-template-columns: 1fr 110px;} .pl .num.sm, .pl .rbar {display:none;}}
+/* product chrome: hide the framework toolbar, keep it a product */
+[data-testid="stToolbar"], [data-testid="stDecoration"], #MainMenu, footer {display:none !important;}
+.tip {display:inline-block; color:#64748B; cursor:help; font-size:12px; margin-left:3px;}
+.tip:hover {color:#E5E7EB;}
+.inbox > div {min-width:0;}
+.inbox .pf, .inbox .de {white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.today .sub {font-size:13px;}
 </style>"""
 
 

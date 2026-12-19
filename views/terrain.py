@@ -76,7 +76,7 @@ with st.container(key="phone"):
         fluid = eqs.loc[job["equipement_id"], "fluide"] if job["equipement_id"] in eqs.index else None
         st.caption(f"{TYPE_FR.get(job['type'], job['type'])} · {brand or 'marque ?'} · {fluid or 'fluide ?'} · {job['equipement_id']}")
         if job["client_ref"] in flows.fgas_by_client().index:
-            st.caption("Ce client a des machines en retard de contrôle F-gas : le bureau sera prévenu.")
+            st.caption("Contrôle F-gas en retard chez ce client : le bureau est prévenu.")
         heard = None
         if os.getenv("GROQ_API_KEY"):
             audio = st.audio_input("Dicter le compte-rendu", key=f"t_audio_{job['planif_id']}")
@@ -97,9 +97,9 @@ with st.container(key="phone"):
             st.session_state["t_text"] = ""
         if heard:
             st.session_state["t_text"] = heard
-        if st.button("Exemple de dictée", width="stretch"):
+        if st.button("Remplir un exemple", width="stretch"):
             st.session_state["t_text"] = example
-        text = st.text_area("Ce que j'ai fait (micro du clavier ou bouton ci-dessus)", key="t_text", height=120,
+        text = st.text_area("Ce que j'ai fait", key="t_text", height=120,
                             placeholder="Appuyez sur le micro du clavier et racontez l'intervention")
         if st.button("J'ai fini", type="primary", width="stretch", disabled=not text.strip()):
             with st.spinner("Envoi au bureau"):
