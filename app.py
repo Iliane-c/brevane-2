@@ -48,6 +48,9 @@ st.markdown(f"""
 .receipt {{background: white; border-radius: 12px; padding: 12px 14px; margin: 8px 0; border: 1px solid #ECE6DE;}}
 </style>""", unsafe_allow_html=True)
 
+TYPE_FR = {"depannage": "Dépannage", "revisite": "Retour (pièce)", "controle_etancheite": "Contrôle d'étanchéité",
+           "preventive": "Visite préventive", "installation": "Installation", "visite_devis": "Visite avant devis",
+           "repair": "Dépannage", "return": "Retour (pièce)", "leak_check": "Contrôle d'étanchéité"}
 EUR = lambda v: f"{v:,.0f} €".replace(",", " ")  # noqa: E731
 N = lambda v: f"{v:,}".replace(",", " ")  # noqa: E731
 
@@ -125,10 +128,47 @@ if role == "👩‍💼 Marion (direction)":
         "<b>Réponse :</b> Brévane ne perd pas d'argent sur son travail. Elle le perd <b>entre la camionnette et la "
         "facture</b> — et elle laisse dormir un <b>revenu imposé par la loi</b> que ses clients doivent déjà payer.</div>",
         unsafe_allow_html=True)
-    st.markdown(f'<div class="big">⚡ Brévane en mode AI-native : chaque événement déclenche un workflow qui rapporte.<br>'
-                f'<span class="n">+{EUR(d["wf_total"])} / an</span> &nbsp;de chiffre d\'affaires récupéré ou créé — '
-                f'<b>sans embaucher</b>, chaque action validée par un humain et tracée. Perte 2025 : −410 000 €.</div>',
-                unsafe_allow_html=True)
+    st.markdown('<div class="hero"><b>Objectif fixé par l\'administratrice judiciaire</b> (comité du 19/11) : '
+                '<b>≈ +1 M€ de résultat par an et du cash dès le 1er semestre 2027</b>, sans embauche, sans licenciement, '
+                'sans investissement &gt; 10 k€ — sinon, redressement judiciaire.</div>', unsafe_allow_html=True)
+    with st.expander("⚙️ Hypothèses de réalisation (modifiables par le jury)", expanded=False):
+        hc = st.columns(3)
+        real = {
+            "fgas": hc[0].slider("🧪 Clients F-gas qui acceptent le contrôle", 0, 100, 50, 5, format="%d%%") / 100,
+            "quote": hc[0].slider("⚡ Effet « devis le jour même » réalisé", 0, 100, 50, 5, format="%d%%") / 100,
+            "invoice": hc[1].slider("💶 Fuites de facturation évitées", 0, 100, 90, 5, format="%d%%") / 100,
+            "renewal": hc[1].slider("📝 Contrats sauvés par la relance J-60", 0, 100, 70, 5, format="%d%%") / 100,
+            "warranty": hc[2].slider("🛡️ Garanties récupérées", 0, 100, 80, 5, format="%d%%") / 100,
+            "dispute": hc[2].slider("🧯 Litiges évités", 0, 100, 90, 5, format="%d%%") / 100,
+        }
+    run = workflows.yearly_run_rate(real)
+    pct = run / workflows.SAFEGUARD_TARGET_EUR
+    plan = workflows.cash_plan(real)
+    gl, gr = st.columns([1, 1.6])
+    with gl:
+        bar = min(pct, 1.0) * 100
+        color = OK if pct >= 1 else ("#E67E22" if pct >= 0.7 else RED)
+        st.markdown(f'''<div class="kpi"><div class="lab">Objectif plan de sauvegarde · 1 000 000 €/an</div>
+            <div class="val" style="color:{color}">{pct:.0%} atteint</div>
+            <div style="background:#EEE;border-radius:8px;height:18px;margin:8px 0">
+              <div style="width:{bar:.0f}%;background:{color};height:18px;border-radius:8px"></div></div>
+            <div class="sub"><b>+{EUR(run)}/an</b> en régime de croisière, déclenchés par 6 workflows automatiques ·
+            sans embauche · chaque action validée par un humain</div>
+            <div class="sub" style="margin-top:8px">💰 Cash encaissé janv.–juin 2027 : <b>{EUR(plan["eur"].sum())}</b></div>
+            </div>''', unsafe_allow_html=True)
+    with gr:
+        names = {"fgas": "🧪 Contrôles F-gas", "invoice": "💶 Facture J+0", "renewal": "📝 Renouvellements",
+                 "quote": "⚡ Devis J+0", "warranty": "🛡️ Garanties", "dispute": "🧯 Litiges évités",
+                 "rattrapage": "💶 Rattrapage factures < 6 sem."}
+        plan["levier"] = plan["workflow"].map(names)
+        order = list(workflows.MONTHS)
+        bars = alt.Chart(plan).mark_bar().encode(
+            x=alt.X("mois:N", sort=order, title=None, axis=alt.Axis(labelAngle=0)), y=alt.Y("sum(eur):Q", title="€ encaissés / mois", axis=alt.Axis(format="~s")),
+            color=alt.Color("levier:N", title=None, legend=alt.Legend(orient="right", labelLimit=220),
+                            scale=alt.Scale(scheme="tableau10")),
+            tooltip=["mois", "levier", alt.Tooltip("sum(eur):Q", format=",.0f", title="€")])
+        st.markdown("**Cash encaissé au 1er semestre 2027, mois par mois** (montée en charge de janvier à avril)")
+        st.altair_chart(bars.properties(height=290), width="stretch")
     st.write("")
     st.markdown("#### ⚡ Les 6 workflows automatiques (gain annuel calculé sur vos données)")
     wfs = sorted(d["wf"], key=lambda w: -w.gain_eur_year)
@@ -264,7 +304,9 @@ elif role == "💶 Facturation":
     with r1:
         rec = d["unbilled"][d["unbilled"]["status"].eq("recoverable")]
         site = st.radio("Agence", ["Toutes", "Paris", "Lyon"], horizontal=True, key="su")
-        view = (rec if site == "Toutes" else rec[rec["site"].eq(site)]).sort_values("days_left")
+        view = (rec if site == "Toutes" else rec[rec["site"].eq(site)]).sort_values("days_left").copy()
+        view["type"] = view["type"].map(TYPE_FR).fillna(view["type"])
+        view["tier"] = view["tier"].fillna("hors contrat")
         st.dataframe(view[["site", "job_id", "date", "client", "type", "tier", "minutes", "parts_ht", "billable_ht",
                            "days_left"]].rename(columns={
             "site": "Agence", "job_id": "Intervention", "client": "Client", "tier": "Contrat", "minutes": "Min.",
@@ -326,24 +368,35 @@ elif role == "👷 Technicien":
     pad, phone, out = st.columns([0.15, 1, 1.25])
     with phone:
         with st.container(border=True):
-            tech = st.selectbox("👷 Je suis", sorted(day["technicien"].dropna().unique()))
+            ob = fgas.obligations()
+            hot = set(ob.loc[ob["overdue"] & ~ob["under_contract"], "client_ref"])
+            renew = set(d["renewals"][0]["client_ref"])
+            score = day.assign(sc=day["client_ref"].isin(hot) * 2 + day["client_ref"].isin(renew) * 2
+                               + day["type"].eq("depannage")).groupby("technicien")["sc"].max()
+            techs = score.sort_values(ascending=False).index.tolist()
+            tech = st.selectbox("👷 Je suis (technicien de démo pré-sélectionné)", techs, index=0)
             mine = day[day["technicien"].eq(tech)]
-            labels = mine.apply(lambda r: f"{r['creneau_prevu']} · {r['client_nom']}", axis=1).tolist()
+            labels = mine.apply(lambda r: f"{r['creneau_prevu']} · {r['client_nom']} · {TYPE_FR.get(r['type'], r['type'])}",
+                                axis=1).tolist()
             choice = st.radio("Mes interventions du 01/12", labels) if labels else None
             if choice:
                 job = mine.iloc[labels.index(choice)]
                 eqs = equipment().set_index("equipement_id")
                 brand = eqs.loc[job["equipement_id"], "marque"] if job["equipement_id"] in eqs.index else None
                 fluid = eqs.loc[job["equipement_id"], "fluide"] if job["equipement_id"] in eqs.index else None
-                st.caption(f"🧊 {job['equipement_id']} · {brand or '?'} · {fluid or '?'} · {job['type']}")
+                st.caption(f"🧊 {job['equipement_id']} · {brand or '?'} · fluide {fluid or '?'} · {TYPE_FR.get(job['type'], job['type'])}")
                 text = None
                 if os.getenv("GROQ_API_KEY"):
                     audio = st.audio_input("🎤 Appuyez et parlez")
                     if audio is not None:
                         with st.spinner("Transcription…"):
                             text = capture.transcribe(audio.getvalue())
-                example = ("Vitrine qui givrait. J'ai changé le ventilateur évaporateur et fait une recharge de 0,8 kg de "
-                           "R404A. Une heure quinze sur place. Le client veut un devis pour remplacer la chambre froide.")
+                example = (f"Ça ne refroidissait plus. J'ai changé le ventilateur évaporateur et fait une recharge de 0,8 kg de "
+                           f"{fluid if isinstance(fluid, str) else 'fluide'}. Une heure quinze sur place. "
+                           "Le client veut un devis pour remplacer la vieille chambre froide.")
+                if st.session_state.get("job_for_dictee") != job["planif_id"]:
+                    st.session_state["job_for_dictee"] = job["planif_id"]
+                    st.session_state.pop("dictee", None)
                 if st.button("💡 Exemple de dictée", width="stretch"):
                     st.session_state["dictee"] = example
                 text = st.text_area("🗣️ Dictez (🎤 du clavier du téléphone)", value=text or st.session_state.get("dictee", ""),

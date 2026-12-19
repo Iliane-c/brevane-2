@@ -104,3 +104,27 @@ def triggered_by_report(res: dict, *, client: str, equipment_id: str | None) -> 
         out.append({"wf": "renewal", "label": f"Renouvellement de contrat proposé (échéance {c.iloc[0]['anniversary']:%d/%m})",
                     "eur": float(c.iloc[0]["prix_annuel_ht"])})
     return out
+
+
+SAFEGUARD_TARGET_EUR = 1_000_000  # CR CODIR 2026-11-19: "roughly €1M better net result per year"
+MONTHS = ["janv. 2027", "févr. 2027", "mars 2027", "avr. 2027", "mai 2027", "juin 2027"]
+RAMP = [0.25, 0.5, 0.75, 1.0, 1.0, 1.0]  # adoption ramp-up, from the first week of January
+
+
+def cash_plan(realization: dict[str, float]) -> pd.DataFrame:
+    """Monthly cash for H1 2027 per workflow = yearly gain / 12 x adoption ramp x realization rate.
+
+    Plus the one-off recovery in January of the invoices still inside the 6-week rule today.
+    """
+    rows = []
+    for w in catalog():
+        rate = realization.get(w.key, 1.0)
+        for m, ramp in zip(MONTHS, RAMP):
+            rows.append({"mois": m, "workflow": w.key, "icon": w.icon, "eur": w.gain_eur_year / 12 * ramp * rate})
+    one_off = leaks.monday_brief(AS_OF)["unbilled_recoverable_eur"]
+    rows.append({"mois": MONTHS[0], "workflow": "rattrapage", "icon": "💶", "eur": one_off})
+    return pd.DataFrame(rows)
+
+
+def yearly_run_rate(realization: dict[str, float]) -> float:
+    return sum(w.gain_eur_year * realization.get(w.key, 1.0) for w in catalog())
