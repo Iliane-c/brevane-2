@@ -97,7 +97,7 @@ with st.container(key="phone"):
             st.session_state["t_text"] = ""
         if heard:
             st.session_state["t_text"] = heard
-        if st.button("Remplir un exemple", width="stretch"):
+        if st.session_state.get("demo") and st.button("Remplir un exemple", width="stretch"):
             st.session_state["t_text"] = example
         text = st.text_area("Ce que j'ai fait", key="t_text", height=120,
                             placeholder="Appuyez sur le micro du clavier et racontez l'intervention")

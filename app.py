@@ -26,6 +26,13 @@ except Exception:
 
 style.inject()
 
+# Demo mode (?demo=1): shows the demo helpers (QR codes, reset, examples, simulated customer reply).
+# Without it, the app is the product as Brévane would use it. Kept for the session across the three pages.
+if st.query_params.get("demo") == "1":
+    st.session_state["demo"] = True
+elif st.query_params.get("demo") == "0":
+    st.session_state["demo"] = False
+
 pages = [
     st.Page("views/bureau.py", title="Bureau", url_path="bureau", default=True),
     st.Page("views/terrain.py", title="Terrain", url_path="terrain"),

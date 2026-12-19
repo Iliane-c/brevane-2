@@ -295,24 +295,25 @@ def live_feed():
         if len(check) > 6:
             st.caption(f"{len(check) - 6} autres propositions dans Détails, Agents et canal client.")
     with right:
-        q = st.columns(2)
-        for col, (label, path) in zip(q, (("Technicien", "terrain"), ("Client", "client"))):
-            col.markdown(f'<div class="kpi" style="text-align:center;padding:10px"><div class="lab">{label}</div>'
-                         f'<div class="qr" style="margin:8px auto 4px;padding:6px">{qr_svg(base + "/" + path)}</div>'
-                         f'<div class="mono">/{path}</div></div>', unsafe_allow_html=True)
-        st.write("")
+        if DEMO:
+            q = st.columns(2)
+            for col, (label, path) in zip(q, (("Technicien", "terrain"), ("Client", "client"))):
+                col.markdown(f'<div class="kpi" style="text-align:center;padding:10px"><div class="lab">{label}</div>'
+                             f'<div class="qr" style="margin:8px auto 4px;padding:6px">{qr_svg(base + "/" + path + "?demo=1")}</div>'
+                             f'<div class="mono">/{path}</div></div>', unsafe_allow_html=True)
+            st.write("")
         st.markdown("##### Fil des événements")
         src = {"terrain": "Terrain", "agent": "Agent", "bureau": "Bureau", "client": "Client", "planification": "Planification"}
         feed = bus.rows(limit=10)
         if not feed:
-            st.caption("Scannez le QR code du technicien et appuyez sur « J'ai fini ».")
+            st.caption("Les comptes-rendus des techniciens apparaissent ici dès qu'ils appuient sur « J'ai fini ».")
         else:
             html = "".join(f'<div class="feedrow" style="grid-template-columns:54px 1fr auto"><span class="tm">{e["ts"][:5]}</span>'
                            f'<div><div class="src">{src.get(e["source"], e["source"])}</div>{e["title"]}</div>'
                            f'<span class="eu" style="color:{"#34D399" if e["cat"] == "cash" else "#FBBF24"}">'
                            f'{EUR(e["eur"]) if e["eur"] else ""}</span></div>' for e in feed)
             st.markdown(f'<div class="kpi" style="padding:2px 0">{html}</div>', unsafe_allow_html=True)
-        if st.button("Remettre la démo à zéro", width="stretch"):
+        if DEMO and st.button("Remettre la démo à zéro", width="stretch"):
             bus.reset()
             st.rerun(scope="fragment")
 
@@ -354,11 +355,13 @@ d = load()
 b, g = d["brief"], d["fgas"]
 
 # ------------------------------------------------------------------ header + navigation
+DEMO = bool(st.session_state.get("demo"))
 sp = spine.stats()  # not from the cached load(): new fields must appear without a restart
 PCT = lambda v: f"{v:.0%}".replace("%", " %")  # noqa: E731
 st.markdown(f"""<div class="bar">{brand.lockup("Du terrain à la facture, sans ressaisie", 40)}
   <div class="chips"><span class="chip">exports Paris et Lyon au <b>{AS_OF:%d/%m/%Y}</b></span>
-  <span class="chip">mode <b>shadow</b> : rien n'est écrit dans Sage ou EBP</span></div></div>""", unsafe_allow_html=True)
+  <span class="chip">mode <b>shadow</b> : rien n'est écrit dans Sage ou EBP</span>
+  {'<span class="chip demo">mode démo</span>' if DEMO else ''}</div></div>""", unsafe_allow_html=True)
 NAV = {  # organised like field-service software: by work object, along the life of an intervention
     "Accueil": [("À traiter", "En direct")],
     "Planning": [("Préparation des camions", "Camion"), ("Contrôles F-gas sur la tournée", "Agents et canal client"),
@@ -664,9 +667,8 @@ elif role == "Agents et canal client":
                 st.markdown(f'<div class="msg out">{msg["detail"].replace(chr(10), "<br>")}<span class="tm">{msg["ts"][:5]} ✓✓</span></div>',
                             unsafe_allow_html=True)
             if stage == 1:
-                st.markdown('<div class="msg sys">Envoyé. Le client peut répondre depuis la page Client (QR code dans '
-                            'l\'onglet En direct).</div>', unsafe_allow_html=True)
-                if st.button("Simuler la réponse du client : OUI", width="stretch", key="wa_yes"):
+                st.markdown('<div class="msg sys">Envoyé. En attente de la réponse du client.</div>', unsafe_allow_html=True)
+                if DEMO and st.button("Simuler la réponse du client : OUI", width="stretch", key="wa_yes"):
                     flows.client_yes(msg)
                     st.rerun()
             if stage == 2:

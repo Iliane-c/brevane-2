@@ -227,6 +227,7 @@ h1, h2, h3, h4 {font-family: Inter, system-ui, sans-serif !important; letter-spa
 .flow .fsub {font-size:11.5px; color:#94A3B8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 .flow .fa {align-self:center; color:#334155; font-size:20px;}
 @media (max-width: 1000px) {.flow {flex-wrap:wrap;} .flow .fa {display:none;} .flow .fs {flex:1 1 30%;}}
+.chip.demo {color:#FBBF24; border-color:#78350F; background:#2A1A05;}
 </style>"""
 
 

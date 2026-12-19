@@ -7,8 +7,8 @@ import streamlit as st
 from brevane2 import bus, flows
 from brevane2.ui import brand
 
-st.markdown('<div style="text-align:center;color:#94A3B8;font-size:12px;margin-bottom:8px">Canal client · '
-            'démonstration du message reçu par le restaurateur</div>', unsafe_allow_html=True)
+st.markdown('<div style="text-align:center;color:#94A3B8;font-size:12px;margin-bottom:8px">Aperçu du message WhatsApp '
+            'reçu par le restaurateur</div>', unsafe_allow_html=True)
 
 
 @st.fragment(run_every=2)
