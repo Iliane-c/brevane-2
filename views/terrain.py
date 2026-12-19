@@ -68,18 +68,25 @@ with st.container(key="phone"):
     else:
         mine = day[day["technicien"].eq(tech)]
         done_refs = {r["ref"] for r in bus.rows(kind="report", limit=500)}
-        labels = [f"{r.creneau_prevu[:5]} · {r.client_nom}" + ("  ✓" if r.planif_id in done_refs else "")
-                  for r in mine.itertuples()]
-        choice = st.radio("Mes interventions", labels, label_visibility="collapsed", key="t_job")
-        job = mine.iloc[labels.index(choice)].to_dict()
+        hot = set(flows.fgas_by_client().index)
+        labels, caps = [], []
+        for r in mine.itertuples():
+            e_ = eqs.loc[r.equipement_id] if r.equipement_id in eqs.index else None
+            labels.append(f"**{r.creneau_prevu[:5]}**  {r.client_nom}" + ("  ✓" if r.planif_id in done_refs else ""))
+            caps.append(f"{TYPE_FR.get(r.type, r.type)} · {e_['type'] if e_ is not None else 'machine ?'} "
+                        f"{e_['marque'] if e_ is not None else ''}" + (" · F-gas en retard" if r.client_ref in hot else ""))
+        st.markdown('<div class="tstep">1 · Mon intervention</div>', unsafe_allow_html=True)
+        idx = st.radio("Mes interventions", range(len(labels)), format_func=lambda i: labels[i], captions=caps,
+                       label_visibility="collapsed", key="t_job")
+        job = mine.iloc[idx].to_dict()
         brand = eqs.loc[job["equipement_id"], "marque"] if job["equipement_id"] in eqs.index else None
         fluid = eqs.loc[job["equipement_id"], "fluide"] if job["equipement_id"] in eqs.index else None
-        st.caption(f"{TYPE_FR.get(job['type'], job['type'])} · {brand or 'marque ?'} · {fluid or 'fluide ?'} · {job['equipement_id']}")
-        if job["client_ref"] in flows.fgas_by_client().index:
-            st.caption("Contrôle F-gas en retard chez ce client : le bureau est prévenu.")
+        st.markdown(f'<div class="tjob"><b>{job["client_nom"]}</b><span>{job["equipement_id"]} · {brand or "?"} · '
+                    f'{fluid or "fluide ?"}</span></div>', unsafe_allow_html=True)
+        st.markdown('<div class="tstep">2 · Ce que j\'ai fait</div>', unsafe_allow_html=True)
         heard = None
         if os.getenv("GROQ_API_KEY"):
-            audio = st.audio_input("Dicter le compte-rendu", key=f"t_audio_{job['planif_id']}")
+            audio = st.audio_input("Appuyer et parler", key=f"t_audio_{job['planif_id']}")
             if audio is not None:
                 raw = audio.getvalue()
                 sig = hash(raw)
@@ -99,9 +106,9 @@ with st.container(key="phone"):
             st.session_state["t_text"] = heard
         if st.session_state.get("demo") and st.button("Remplir un exemple", width="stretch"):
             st.session_state["t_text"] = example
-        text = st.text_area("Ce que j'ai fait", key="t_text", height=120,
-                            placeholder="Appuyez sur le micro du clavier et racontez l'intervention")
-        if st.button("J'ai fini", type="primary", width="stretch", disabled=not text.strip()):
+        text = st.text_area("Ce que j'ai fait", key="t_text", height=110, label_visibility="collapsed",
+                            placeholder="Ou tapez / dictez avec le micro du clavier : pièce changée, durée, devis à faire…")
+        if st.button("✓  J'ai fini", type="primary", width="stretch", disabled=not text.strip()):
             with st.spinner("Envoi au bureau"):
                 st.session_state["t_report"] = flows.submit_report(tech=tech, tech_name=tname, job=job, text=text, brand=brand)
             st.rerun()

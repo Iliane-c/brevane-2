@@ -233,12 +233,10 @@ def live_feed():
     base = base_url()
     left, right = st.columns([2.3, 1], gap="large")
     with left:
-        c = st.columns(3)
-        kpi(c[0], "Cash protégé validé", EUR(tot["cash"]), "aujourd'hui, au journal", "ok")
-        kpi(c[1], "Pipeline validé", EUR(tot["pipe"]), "F-gas, devis, contrats", "ice")
-        kpi(c[2], "À valider", N(len(pending) + len(morning)),
-            f"{EUR(sum(r['eur'] for r in pending) + sum(i['eur'] for i in morning))} préparés par les agents")
-        st.write("")
+        st.markdown(f'<div class="dayline"><span>Aujourd\'hui</span><b style="color:#34D399">{EUR(tot["cash"])}</b> facturés ou '
+                    f'protégés · <b style="color:#FBBF24">{EUR(tot["pipe"])}</b> de pipeline validé · '
+                    f'<b>{N(len(pending) + len(morning))}</b> propositions à valider '
+                    f'({EUR(sum(r["eur"] for r in pending) + sum(i["eur"] for i in morning))})</div>', unsafe_allow_html=True)
         h1, h2 = st.columns([1, 1.25], vertical_alignment="bottom")
         h1.markdown("##### File de validation")
         seuil = h2.segmented_control("Seuil d'approbation", [0, 150, 300, 500], default=300, key="seuil",
@@ -796,42 +794,47 @@ elif role == "Cockpit Marion":
 
 # ================================================================== F-GAS
 elif role == "Radar F-gas":
-    st.markdown(
-        '<div class="hero">La loi (règlement UE 2024/573) oblige vos clients à faire contrôler l\'étanchéité de leurs '
-        "installations de plus de 5 t éq. CO₂ tous les 12 mois. <b>Ils doivent déjà le payer. Personne ne leur propose.</b>"
-        "<br><i>« Les clients hors contrat qui ont une grosse chambre froide R404A sont obligés… On ne leur propose jamais. »"
-        "</i> Responsable QHSE</div>", unsafe_allow_html=True)
+    st.markdown('<div class="exline"><span class="lab">Règle</span> UE 2024/573 : installation ≥ 5 t éq. CO₂, contrôle '
+                'd\'étanchéité tous les 12 mois. « On ne leur propose jamais. » Responsable QHSE</div>', unsafe_allow_html=True)
+    st.write("")
     c = st.columns(4)
     kpi(c[0], "Machines soumises au contrôle", N(g["machines_subject"]), "charge × PRG ÷ 1000 ≥ 5 t")
     kpi(c[1], "En retard · clients hors contrat", N(g["overdue_out_of_contract"]),
         f"chez {N(g['clients_out_of_contract'])} clients", "red")
     kpi(c[2], "Revenu récurrent", EUR(g["revenue_per_year_ht"]) + "/an", "145 € Paris · 135 € Lyon par contrôle", "ice")
-    kpi(c[3], "Retards que NOUS devons", N(g["overdue_under_contract"]), "clients sous contrat · risque DREAL", "red")
+    kpi(c[3], "Retards chez nos clients sous contrat", N(g["overdue_under_contract"]), "à rattraper, risque de contrôle", "red")
 
     rt = d["fgas_routes"]
-    st.markdown(f"#### {N(len(rt))} clients en retard sont **sur le trajet** d'une intervention déjà planifiée cette semaine")
+    st.markdown(f"##### {N(len(rt))} clients en retard sur une tournée déjà prévue cette semaine")
     pts = map_points(rt)
     site_pick = st.radio("Agence", ["Paris", "Lyon"], horizontal=True, label_visibility="collapsed")
     if len(pts):
         mp = pts[pts["site"].eq(site_pick)].copy()
-        mp["color"] = mp["r404a"].gt(0).map({True: "#C0392Bcc", False: "#2E86C1cc"})
+        mp["color"] = mp["r404a"].gt(0).map({True: "#F87171cc", False: "#60A5FAcc"})
         st.map(mp, latitude="lat", longitude="lon", size="size", color="color", height=380)
-        st.caption("🔴 au moins une machine R404A (fluide vierge interdit en recharge depuis 2025) · 🔵 autres fluides · "
-                   "taille = tonnes éq. CO₂")
+        st.caption("Rouge : au moins une machine au R404A (recharge en fluide vierge interdite depuis 2025) · bleu : autres "
+                   "fluides · taille : tonnes éq. CO₂")
     else:
         st.info("Carte indisponible (géolocalisation hors ligne) : la liste ci-dessous reste complète.")
 
     left, right = st.columns([1.35, 1])
     with left:
-        st.markdown("**Clients à appeler, triés par enjeu**")
-        view = rt[rt["site"].eq(site_pick)]
-        st.dataframe(view[["client", "machines", "tco2e", "worst_late_months", "revenue_ht", "date_prevue", "technicien",
+        st.markdown("##### Clients à contacter, par enjeu")
+        view = rt[rt["site"].eq(site_pick)].copy()
+        tn = replay._techs()
+        view["tech_nom"] = view["technicien"].map(lambda t: tn.get(t, t))
+        view["client_court"] = view["client"].str.split(" (", regex=False).str[0]
+        st.dataframe(view[["client_court", "machines", "tco2e", "worst_late_months", "revenue_ht", "date_prevue", "tech_nom",
                            "already_visiting"]].rename(columns={
-            "client": "Client en retard", "machines": "Machines", "tco2e": "t CO₂e", "worst_late_months": "Retard (mois)",
-            "revenue_ht": "€ HT", "date_prevue": "Passage prévu", "technicien": "Tech", "already_visiting": "Déjà chez"}),
-            hide_index=True, width="stretch", height=360)
+            "client_court": "Client", "machines": "Machines", "tco2e": "t CO₂e", "worst_late_months": "Retard",
+            "revenue_ht": "Contrôle HT", "date_prevue": "Passage prévu", "tech_nom": "Technicien", "already_visiting": "Déjà chez"}),
+            hide_index=True, width="stretch", height=360,
+            column_config={"t CO₂e": st.column_config.NumberColumn(format="%.0f"),
+                           "Retard": st.column_config.NumberColumn(format="%.0f mois"),
+                           "Contrôle HT": st.column_config.NumberColumn(format="%.0f €"),
+                           "Passage prévu": st.column_config.DateColumn(format="DD/MM/YYYY")})
     with right:
-        pick = st.selectbox("✉️ Préparer le message pour…", view["client"].head(300).tolist())
+        pick = st.selectbox("Préparer le message pour", view["client"].head(300).tolist())
         if pick:
             row = view[view["client"].eq(pick)].iloc[0]
             msg = (f"Bonjour,\n\nVos {int(row['machines'])} installation(s) frigorifique(s) contiennent "
@@ -840,14 +843,20 @@ elif role == "Radar F-gas":
                    f"{row['worst_late_months']:.0f} mois.\n\nNotre technicien passe déjà dans votre secteur le "
                    f"{pd.Timestamp(row['date_prevue']):%d/%m}. Contrôle sur place : {row['revenue_ht']:.0f} € HT, "
                    "registre fourni.\nRépondez OUI pour confirmer.\n\nBrévane Froid & Cuisine")
-            st.text_area("Message (SMS / WhatsApp / email), modifiable", msg, height=250)
-            if st.button("✅ Valider l'envoi + ajouter à la tournée", type="primary", width="stretch"):
+            st.text_area("Message (SMS, WhatsApp ou e-mail), modifiable", msg, height=250)
+            if st.button("Valider l'envoi et ajouter à la tournée", type="primary", width="stretch"):
                 log("Contrôle F-gas proposé", f"{pick} · {row['technicien']} le {row['date_prevue']}", float(row["revenue_ht"]))
                 st.success("Validé et tracé dans le journal. Rien ne part sans validation humaine.")
-    with st.expander(f"⚠️ {g['overdue_under_contract']} contrôles en retard chez nos clients sous contrat"):
-        st.dataframe(d["fgas_contract_overdue"][["equipement_id", "client_ref", "site", "fluide", "tco2e", "last_check",
-                                                 "next_due"]], hide_index=True, width="stretch")
-    st.caption(f"{N(g['r404a_machines'])} machines au R404A (PRG 3 922) dans le parc → portefeuille de devis de remplacement. "
+    with st.expander(f"{g['overdue_under_contract']} contrôles en retard chez nos clients sous contrat"):
+        co = d["fgas_contract_overdue"].copy()
+        co["client_nom"] = co["client_ref"].map(lambda r: str(fgas._client_names().get(r, r)).split(" (")[0])
+        st.dataframe(co[["equipement_id", "client_nom", "site", "fluide", "tco2e", "last_check", "next_due"]].rename(columns={
+            "equipement_id": "Machine", "client_nom": "Client", "site": "Agence", "fluide": "Fluide", "tco2e": "t CO₂e",
+            "last_check": "Dernier contrôle", "next_due": "Échéance"}), hide_index=True, width="stretch",
+            column_config={"t CO₂e": st.column_config.NumberColumn(format="%.0f"),
+                           "Dernier contrôle": st.column_config.DateColumn(format="DD/MM/YYYY"),
+                           "Échéance": st.column_config.DateColumn(format="DD/MM/YYYY")})
+    st.caption(f"{N(g['r404a_machines'])} machines au R404A (PRG 3 922) dans le parc : un portefeuille de devis de remplacement. "
                f"Lyon : {g['lyon_missing_charge_pct']:.0%} des charges non renseignées ({g['estimated_charges']} estimées à "
                "partir de machines identiques). La dictée en camionnette complète le registre à chaque passage.")
 

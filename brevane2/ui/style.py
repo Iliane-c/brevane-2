@@ -228,6 +228,19 @@ h1, h2, h3, h4 {font-family: Inter, system-ui, sans-serif !important; letter-spa
 .flow .fa {align-self:center; color:#334155; font-size:20px;}
 @media (max-width: 1000px) {.flow {flex-wrap:wrap;} .flow .fa {display:none;} .flow .fs {flex:1 1 30%;}}
 .chip.demo {color:#FBBF24; border-color:#78350F; background:#2A1A05;}
+.dayline {background:#111723; border:1px solid #1F2937; border-radius:10px; padding:10px 14px; font-size:13.5px; color:#94A3B8; margin-bottom:10px;}
+.dayline span {font: 600 10.5px Inter; letter-spacing:.08em; text-transform:uppercase; color:#64748B; margin-right:10px;}
+.dayline b {color:#E5E7EB; font-variant-numeric: tabular-nums;}
+/* field app: jobs as cards, numbered steps, big mic */
+.tstep {font: 600 11px Inter; letter-spacing:.08em; text-transform:uppercase; color:#64748B; margin: 14px 0 8px;}
+.st-key-t_job [role="radiogroup"] {gap:8px; width:100%; display:flex; flex-direction:column;}
+.st-key-t_job [role="radiogroup"] > div {width:100%; border:1px solid #1F2937; background:#111723; border-radius:14px; padding:10px 12px 12px;}
+.st-key-t_job [role="radiogroup"] > div[data-selected="true"], .st-key-t_job [role="radiogroup"] > div:has(input:checked) {border-color:#34D399; background:#0F1F1A;}
+.st-key-t_job label[data-testid="stRadioOption"] {width:100%; margin:0;}
+.st-key-t_job label[data-testid="stRadioOption"] p {font-size:15px !important;}
+.tjob {background:#0B0F17; border:1px dashed #334155; border-radius:12px; padding:10px 12px; font-size:12.5px; color:#94A3B8;}
+.tjob b {display:block; color:#E5E7EB; font-size:14px; margin-bottom:2px;}
+.st-key-phone [data-testid="stAudioInput"] {border:1px solid #065F46; border-radius:14px; background:#0F1F1A; padding:6px;}
 </style>"""
 
 
