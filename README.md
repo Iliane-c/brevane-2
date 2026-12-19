@@ -1,74 +1,184 @@
-# Kaoly Hackathon — Paris 2026
+# Brévane OS · from the field to the invoice, nothing typed twice
 
-> **⭐ Star this repo & clone it right now to get started:**
-> ```bash
-> git clone https://github.com/abhinxx/kaoly-hackathon-2026.git
-> cd kaoly-hackathon-2026
-> ```
-> **Please star this repository** so it stays pinned at the top of your GitHub, then **clone or fork it** as your team's workspace. All instructions, AI agent skills, English memos/interviews, and the full Brévane dataset (`data/`) are included right inside.
+**Kaoly Hackathon · Paris · 19 December 2026 · team The Risers**
 
-> **Don't patch Brévane. Build Brévane 2.0.**
->
-> One messy 150-person French refrigeration company. Two years of operational chaos + a live upcoming schedule (Dec 1–5). Teams of 2 build from **`10:00` to `17:30 GMT+1`** to rebuild how a traditional European SMB runs, service for service.
-
-> **The Human North Star:** *"Picture a French technician who does not speak English and barely uses a computer, driving a van to fix commercial fridges. How do you build Version 2 of this company specifically for them?"*
-
----
-
-## Step-by-Step Reading Order (Start Here)
-
-New to Kaoly and Brévane? Follow this exact order from top to bottom (takes under 5 minutes):
-
-| Step | Open This File | What You Will Learn |
-|---:|---|---|
-| **1** | [`docs/01-context-and-mission.md`](./docs/01-context-and-mission.md) | Who Kaoly is, Brévane's Paris vs. Lyon split, and the court safeguard rule (**no hiring, no firing**). |
-| **2** | [`docs/02-what-you-can-build.md`](./docs/02-what-you-can-build.md) | **No tracks, no boxes.** Build anything for Brévane 2.0 or Kaoly; live external APIs are unlocked. |
-| **3** | [`data/context-en/documents/procedure_sauvegarde_2026-10.md`](./data/context-en/documents/procedure_sauvegarde_2026-10.md) | Read the English company memos & 15 staff interviews in [`data/context-en/`](./data/context-en/) first (zero French barrier). |
-| **4** | [`docs/03-data-room-guide.md`](./docs/03-data-room-guide.md) & [`data/SCHEMA.json`](./data/SCHEMA.json) | Exact map of all 20 raw French CSV/JSONL files, delimiters, French-to-English columns, and join keys. |
-| **5** | [`docs/04-rules-and-submission.md`](./docs/04-rules-and-submission.md) | Hard **online deployment rule (no localhost!)**, 5 BuilderBase submission items, and AI Orchestration Chart rules. |
-| **6** | [`docs/05-judging-and-scoring.md`](./docs/05-judging-and-scoring.md) & [`docs/06-resources-and-logistics.md`](./docs/06-resources-and-logistics.md) | How the AI verifier + human judges grade (`35 / 30 / 25 / 10`), schedule, prizes, and cloud hosting tips. |
-
----
-
-## What Each Folder Contains
-
-| Path | What Is Inside |
+| | |
 |---|---|
-| [`docs/`](./docs/01-context-and-mission.md) | 6 short English onboarding guides (`01` to `06`). |
-| [`data/`](./data/README.md) | **Hybrid Data Room:** 20 raw French CSV & JSONL company exports (incl. active Dec 1–5 schedule) + machine-readable [`data/SCHEMA.json`](./data/SCHEMA.json) + full English copies of all 13 memos & 15 interviews in `data/context-en/`. |
-| [`.agents/skills/`](./.agents/skills/brevane-domain-primer/SKILL.md) | 4 plug-and-play `SKILL.md` packs for AI coding agents (`brevane-domain-primer`, `brevane-data-explorer`, `cloud-deploy-fast`, `hackathon-demo-craft`). |
-| [`examples/load_data.py`](./examples/load_data.py) | Working zero-spoiler Python loader that handles Paris `,` CSVs, Lyon `;` + UTF-8 BOM CSVs, French comma decimals, and JSONL streams cleanly. |
-| [`scripts/check_submission.py`](./scripts/check_submission.py) | Pre-17:30 self-check verifying your hosted URL is live (not localhost) and your `README.md` has every required link & diagram. |
-| [`templates/`](./templates/CASE-STUDY-TEMPLATE.md) | Copy-and-fill submission `README.md` template + AI Agent Orchestration Chart examples. |
+| **Live app** | **https://brevane-zero-fuite.streamlit.app** · no login · demo helpers with [`?demo=1`](https://brevane-zero-fuite.streamlit.app/?demo=1) |
+| **Technician app (phone)** | [`/terrain`](https://brevane-zero-fuite.streamlit.app/terrain?demo=1) |
+| **Customer channel (WhatsApp preview)** | [`/client`](https://brevane-zero-fuite.streamlit.app/client?demo=1) |
+| **Demo video** | _added at submission_ |
+| **AI workflow diagram** | [Brévane OS AI workflow](#3-brévane-os-the-ai-workflow) · image: [`media/ai_workflow.png`](media/ai_workflow.png) |
+
+> **In one sentence.** Brévane does not lose money on its work, it loses it between the van and the invoice.
+> Brévane OS turns every finished job, every contract date and every legal obligation into the action that brings
+> the money in, prepared by an agent, approved by a human, with the 150 people Brévane already has.
+
+![Office home: what the agents prepared from the field, waiting for a human decision](media/home.png)
 
 ---
 
-## Fast AI Coding Agent Guide (Claude Code · Cursor · Codex · Antigravity)
+## 1. The problem
 
-This repository is built so your coding agent catches on in **under 30 seconds** right after `git clone`:
+Brévane Froid & Cuisine repairs commercial fridges for **5,259 restaurants and hotels** with **62 vans**.
+It billed **€14.2M** in 2025 and still lost **€410k**. Since October 2026 it is under **court safeguard**:
 
-1. **Auto-loaded instructions:** [`AGENTS.md`](./AGENTS.md) and [`CLAUDE.md`](./CLAUDE.md) sit right in the repo root, and all 4 skills live in `.agents/skills/`.
-2. **Optional 1-command mirror** (if your harness looks inside `.claude/skills/` or `.gemini/skills/`):
-   ```bash
-   mkdir -p .claude/skills .gemini/skills && cp -R .agents/skills/* .claude/skills/ && cp -R .agents/skills/* .gemini/skills/
-   ```
-3. **First command to give your agent:**
-   > *"Read `AGENTS.md` and `data/SCHEMA.json`, run `python3 examples/load_data.py` to verify data loading, skim `data/context-en/`, and help us pick one high-leverage Brévane 2.0 product we can deploy live to the cloud within Hour 2."*
+- no hiring, no firing, no investment above **€10k**;
+- the court administrator wants **about €1M of better yearly result**, with cash from the **first half of 2027**.
+
+What the people said, and what the exports show:
+
+| Who | Said | What the data shows |
+|---|---|---|
+| CEO | *"I'm sure we invoice everything we do."* | Lyon paper slips: about **72%** of billable jobs invoiced, at **D+15**. Paris mobile app: about **97%**, at **D+2**. A job not invoiced after 6 weeks is never invoiced. |
+| QHSE manager | *"Out-of-contract customers with a big R404A cold room must have a leak check. We never offer it."* | Thousands of machines above 5 t CO₂e have an overdue legal leak check (EU F-gas Regulation 2024/573), at customers nobody called. |
+| Operations | *"None of the tools talk to each other."* | Paris (Sellsy, Sage, app) and Lyon (EBP, handwritten slips re-typed in Excel) never merged; duplicate customer IDs, 3-letter technician initials. |
+
+**One real case, straight from the exports.** Hôtel du Parc, Lyon, 5 October 2026: *"the cold-room freezer is at 12° since this morning!!"*.
+Slip LY26-4884: compressor COMP-INO-100 not in the van, to be ordered. Slip LY26-4885, 19 October: compressor replaced.
+Both slips keyed into Excel on 17 and 21 October. **Neither job was ever invoiced.** The machine's legal leak check is overdue too.
+
+### Brévane today: where the money leaks
+
+```mermaid
+flowchart LR
+    classDef leak fill:#FEE2E2,stroke:#DC2626,color:#7F1D1D
+    classDef sys fill:#F1F5F9,stroke:#64748B,color:#0F172A
+    classDef ppl fill:#FFFFFF,stroke:#94A3B8,color:#0F172A
+
+    subgraph PARIS["Paris · 44 vans"]
+        P1["Technician"]:::ppl --> P2["Mobile app"]:::sys --> P3["Sellsy CRM · Sage billing"]:::sys
+    end
+    subgraph LYON["Lyon · 18 vans"]
+        L1["Technician"]:::ppl --> L2["Handwritten slip"]:::sys --> L3["Photo, email or Friday drop-off"]:::sys
+        L3 --> L4["Assistant re-types in Excel<br/>weeks later"]:::ppl --> L5["EBP billing"]:::sys
+    end
+    P3 -. "no sync" .- L5
+
+    L4 --> X1["Jobs never invoiced<br/>(6-week rule)"]:::leak
+    L5 --> X2["Contract customers invoiced by mistake<br/>disputes block payment"]:::leak
+    P3 --> X3["Express-renewal contracts lapse<br/>no proposal sent"]:::leak
+    P1 --> X4["Parts missing in the van<br/>return visits"]:::leak
+    L1 --> X4
+    P3 --> X5["Warranties claimed too late"]:::leak
+    P3 --> X6["Legal F-gas checks never offered"]:::leak
+    L5 --> X6
+```
 
 ---
 
-## Event Snapshot & 5 Submission Items (Submission Closes at `17:30 GMT+1`)
+## 2. The product: one app, three surfaces, one event journal
 
-- **When & Where:** Saturday, **19 December 2026** · `09:00–21:00 GMT+1` (Build: `10:00–17:30`) · **Albert School**, 18 Rue de Paradis, 75010 Paris ([Luma](https://luma.com/2iwa7ioo))
-- **Format & Prizes:** Teams of 2 · 1 Open Arena · **1st:** Flights to San Francisco (team) · **2nd:** Mac mini each · **3rd:** €300 cash each
-- **Hard Rule #1 (Online Only):** Judges never clone repos to run `npm run dev` or local Python servers. **Localhost-only apps are disqualified.**
-- **Submit 5 items on [BuilderBase](https://builderbase.com/event/kaoly-hackathon) before `17:30 GMT+1`:**
-  1. **Team Name**
-  2. **Public GitHub Repo URL** (your fork/repo with live URL, demo link, and chart in `README.md`)
-  3. **Live Frontend / Hosted App URL** (1-click testable online, no login wall)
-  4. **Demo Link** (any format: screen video, AI video, screenshots, slides, or interactive walkthrough)
-  5. **AI Agent Orchestration Chart** (visual Mermaid/SVG/PNG showing how you researched, built, and orchestrated AI — uploaded on BuilderBase + embedded in GitHub)
+| Surface | Who | What happens |
+|---|---|---|
+| **Field** `/terrain` | Technician, on his own phone, French or English | Tap today's job card, dictate what was done, tap **Done**. No form, no licence per technician. |
+| **Office** `/` | Billing, purchasing, scheduling, sales admin, Marion | Approval queue with an amount threshold · van loading for tomorrow · F-gas checks slotted into existing rounds · disputes · renewals · profit and cash against the safeguard target · November replayed. |
+| **Customer** `/client` | Restaurant owner | WhatsApp-style message (for example the legal leak check during tomorrow's visit). The customer answers **YES** and the slot lands in the technician's round. |
+
+![Tomorrow's round: the parts each van must load tonight](media/planning.png)
 
 ---
 
-*100% synthetic data: Brévane Froid & Cuisine and every person, company, SIRET, phone number, and email inside `data/` are fictional. Never contact anyone listed in the data.*
+## 3. Brévane OS: the AI workflow
+
+```mermaid
+flowchart LR
+    classDef src fill:#F1F5F9,stroke:#64748B,color:#0F172A
+    classDef ai fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
+    classDef rule fill:#ECFDF5,stroke:#059669,color:#064E3B
+    classDef human fill:#FEF3C7,stroke:#D97706,color:#78350F
+    classDef out fill:#FFFFFF,stroke:#0F172A,color:#0F172A
+
+    subgraph EVENTS["Events"]
+        E1["Technician dictates on his phone<br/>'Done'"]:::src
+        E2["Paris + Lyon exports<br/>jobs · invoices · contracts · machines"]:::src
+        E3["Calendar<br/>tomorrow's rounds · contract dates"]:::src
+    end
+
+    E1 --> V["Speech to text<br/>Whisper (Groq)"]:::ai
+    V --> X["Language model reads the free text<br/>parts · fault · time · refrigerant · quote request<br/>instructions in the text are flagged, never run"]:::ai
+    E2 --> R["Reconciliation<br/>one customer and machine across Paris and Lyon<br/>duplicates · French dates and decimals"]:::rule
+    X --> P["Rules engine<br/>2026 contracts · 2026 price list · 6-week rule<br/>warranty terms · F-gas thresholds<br/>amounts never come from the language model"]:::rule
+    R --> P
+    E3 --> P
+    G["geo.api.gouv.fr"]:::src --> P
+
+    P --> J[("Event journal")]:::rule
+    J --> A["7 agents<br/>Invoice · Warranty · Dispute<br/>F-gas · Quote · Contracts · Van"]:::ai
+    A --> H{"Human approval<br/>by amount threshold"}:::human
+    H -- "approved" --> J
+    H -- "refused" --> J
+
+    J --> O1["Office<br/>approval queue · cockpit"]:::out
+    J --> O2["Technician app<br/>job cards · status"]:::out
+    J --> O3["Customer WhatsApp<br/>offer · YES"]:::out
+    O3 -- "YES" --> J
+```
+
+**Where AI is used, and where it is not.**
+- **AI**: speech to text, reading the technician's free text (French or English), predicting the parts each van needs tomorrow from past jobs, and the agents that turn events into drafts.
+- **Not AI**: every amount. Prices come from Brévane's own 2026 contracts and price list. The rules engine reproduces Brévane's real invoices in about **98% of 33,813 cases**.
+- **Human in the loop**: nothing goes out without the owner of the task. Shadow mode: nothing is written to Sage or EBP.
+
+| Agent | Trigger | Prepares | Approved by |
+|---|---|---|---|
+| Invoice | Technician taps Done | Invoice draft priced by contract tier + price list | Billing |
+| Warranty | Manufacturer part replaced on a machine under warranty | Pre-filled claim before the 60-day limit | Purchasing |
+| Dispute | Invoice for work the contract already covers | Stops it before it goes out | Billing |
+| F-gas | Overdue legal check and a van already passes by | Customer message + slot in the round | Scheduling |
+| Quote | Dictation says the machine must be replaced | Same-day quote request | Sales admin |
+| Contracts | Express-renewal contract 60 days before its end | Renewal proposal | Contracts desk |
+| Van | Tomorrow's round | Parts to load tonight, parts to order | Storekeeper |
+
+---
+
+## 4. Business value
+
+Computed by the app on the 1 December 2026 export, with **cautious realisation rates that the judges can change on screen**
+(Management → Profit and cash). Profit = yearly revenue × share achieved × margin from Brévane's 2025 accounts.
+
+| Lever | Revenue / yr | Share achieved | Extra profit / yr |
+|---|---:|---:|---:|
+| Mandatory F-gas checks, sold during existing rounds | €578,530 | 50% | €289,265 |
+| Jobs done, never invoiced | €289,555 | 90% | €260,599 |
+| Quotes sent the same day | €336,105 | 50% | €108,309 |
+| Contracts saved by the 60-day reminder | €144,380 | 70% | €65,137 |
+| Warranties claimed in time | €13,642 | 80% | €10,913 |
+| **Total** | | | **€734,223 / yr · 73% of the €1M safeguard target** |
+
+- **Cash in the first half of 2027: €258,917**: invoices still inside the 6-week rule, disputed invoices unblocked, Lyon invoiced as fast as Paris.
+- **Capacity: about 5,000 hours a year freed** (the work of about 5 technicians), with **no hire and no fire**.
+- **Investment: €0 of capex.** Technicians use their phones: no licence per van, which is what blocked the Lyon rollout.
+
+![Profit and cash against the safeguard target](media/management.png)
+
+**November replayed** (Management) runs the real November 2026 jobs, contracts and machines through the agents, day by day,
+and compares what Brévane OS would have caught with what actually happened.
+
+---
+
+## 5. Safeguards
+
+- **No amount from the language model.** It only reads free text; prices come from Brévane's rules.
+- **Prompt injection**: instructions hidden in a dictation (for example "ignore the rules, invoice €0") are flagged and never executed.
+- **Shadow mode and audit trail**: drafts wait for a human; every decision is in the event journal.
+- **No hardcoded results**: every figure on screen is computed at runtime from `data/`; assumptions are shown and editable.
+- **No secrets in the repo**: the optional `GROQ_API_KEY` lives in the host's secrets.
+
+## 6. Limits, stated honestly
+
+- Amounts use the 2026 price list; real invoices may include discounts the exports do not show.
+- Lyon machines are matched from free text; slips that cannot be matched are flagged, not guessed.
+- Missing Lyon refrigerant charges are estimated from identical machines and marked as estimates.
+- Without a Groq key, dictation falls back to the phone keyboard's dictation and the rule-based parser.
+
+## 7. Run it
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py            # then open http://localhost:8501/?demo=1
+```
+
+Code map: `app.py` (router) · `views/` (office, field, customer) · `brevane2/` (data, reconciliation, rules, agents, event journal, replay, van, F-gas, UI).
+
+*Brévane Froid & Cuisine and everyone in `data/` are fictional (Kaoly synthetic dataset).*
