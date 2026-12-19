@@ -1,4 +1,4 @@
-# Setpoint. — every job back to setpoint
+# Setpoint. : every job back to setpoint
 
 > AI-native operations for **Brévane Froid & Cuisine** (Brévane OS). The technician's “done” is the prompt: agents draft, Brévane's contracts price, a human approves.
 
