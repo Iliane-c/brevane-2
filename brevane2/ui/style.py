@@ -233,7 +233,9 @@ h1, h2, h3, h4 {font-family: Inter, system-ui, sans-serif !important; letter-spa
 .dayline b {color:#E5E7EB; font-variant-numeric: tabular-nums;}
 /* field app: jobs as cards, numbered steps, big mic */
 .tstep {font: 600 11px Inter; letter-spacing:.08em; text-transform:uppercase; color:#64748B; margin: 14px 0 8px;}
-.st-key-t_job [role="radiogroup"] {gap:8px; width:100%; display:flex; flex-direction:column;}
+.st-key-t_job, .st-key-t_job [data-testid="stRadio"], .st-key-t_job [data-testid="stRadio"] > div {width:100% !important;}
+.st-key-t_job [role="radiogroup"] {gap:8px; width:100% !important; display:flex; flex-direction:column;}
+.st-key-t_job [role="radiogroup"] > div {box-sizing:border-box; width:100% !important;}
 .st-key-t_job [role="radiogroup"] > div {width:100%; border:1px solid #1F2937; background:#111723; border-radius:14px; padding:10px 12px 12px;}
 .st-key-t_job [role="radiogroup"] > div[data-selected="true"], .st-key-t_job [role="radiogroup"] > div:has(input:checked) {border-color:#34D399; background:#0F1F1A;}
 .st-key-t_job label[data-testid="stRadioOption"] {width:100%; margin:0;}
@@ -241,6 +243,20 @@ h1, h2, h3, h4 {font-family: Inter, system-ui, sans-serif !important; letter-spa
 .tjob {background:#0B0F17; border:1px dashed #334155; border-radius:12px; padding:10px 12px; font-size:12.5px; color:#94A3B8;}
 .tjob b {display:block; color:#E5E7EB; font-size:14px; margin-bottom:2px;}
 .st-key-phone [data-testid="stAudioInput"] {border:1px solid #065F46; border-radius:14px; background:#0F1F1A; padding:6px;}
+/* field app: compact on a phone, the main button always reachable */
+@media (max-width: 640px) {
+  .st-key-t_job [role="radiogroup"] > div {padding:8px 10px 9px;}
+  .st-key-t_job label[data-testid="stRadioOption"] p {font-size:14px !important;}
+  .tstep {margin: 8px 0 6px;}
+  .tjob {padding:7px 10px;}
+}
+.st-key-t_done {position: sticky; bottom: 8px; z-index: 20;}
+.st-key-t_done button {box-shadow: 0 8px 24px rgba(0,0,0,.5);}
+.vleg {display:flex; gap:14px; font-size:12px; color:#94A3B8; margin: 8px 0 10px;}
+.vleg span::before {content:""; display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px;}
+.vleg .ok::before {background:#34D399;} .vleg .ld::before {background:#FBBF24;} .vleg .or::before {background:#F87171;}
+.vhead {display:flex; flex-direction:column; margin-bottom:6px;} .vhead b {color:#E5E7EB; font-size:14.5px;}
+.vhead span {color:#94A3B8; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 </style>"""
 
 

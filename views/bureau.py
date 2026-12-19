@@ -14,6 +14,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from brevane2.ui import brand
+from brevane2.ui.van import van_svg
 from brevane2 import truck
 from brevane2 import bridge, bus, capture, facts, fgas, flows, geo, leaks, replay, spine, workflows
 from brevane2.data import AS_OF, DATA, equipment, invoices, jobs
@@ -421,39 +422,37 @@ elif role == "Camion":
     hit = f"{rc['hit_rate'] * 100:.0f}"
     st.write("")
     t = truck.tomorrow()
-    st.markdown("##### Tournée du mardi 1er décembre")
-    st.caption("Chaque soir : les pièces probables de chaque dépannage, vérifiées dans le camion. Le magasinier valide.")
     loaded = {r["ref"] for r in bus.rows(kind="decision", limit=2000) if r["agent"] == "Agent Camion"}
-    miss = t[~t["in_van"]]
+    t["status"] = [("onboard" if (iv or f"{tc}|{rf}" in loaded) else ("load" if sh > 0 else "order"))
+                   for iv, tc, rf, sh in zip(t["in_van"], t["tech"], t["ref"], t["in_shop"])]
+    st.markdown("##### Tournée de demain · mardi 1er décembre")
     c = st.columns(3)
-    kpi(c[0], "Dépannages demain", N(t["planif_id"].nunique()), "Paris et Lyon")
-    kpi(c[1], "Pièces probables absentes du camion", N(len(miss)), f"dont {N(int((miss['in_shop'] > 0).sum()))} disponibles au magasin", "red")
-    kpi(c[2], "Chargées ce soir", N(sum(1 for _ in loaded)), "validées par le magasinier", "ok")
-    st.write("")
-    for pid, g in list(t.groupby("planif_id", sort=False))[:8]:
-        r0 = g.iloc[0]
-        chips = "".join(
-            f'<span class="pc {"ok" if p.in_van or f"{pid}|{p.ref}" in loaded else ("shop" if p.in_shop else "no")}">'
-            f'{p.ref}<small>{"dans le camion" if p.in_van else ("chargée" if f"{pid}|{p.ref}" in loaded else ("au magasin" if p.in_shop else "à commander"))}</small></span>'
-            for p in g.itertuples())
-        c1, c2 = st.columns([6, 1.3], vertical_alignment="center")
-        c1.markdown(f'<div class="inbox b" style="--c:#60A5FA">{badge("Agent Camion")}<div><div class="ti">{r0["slot"][:5]} · '
-                    f'{r0["client"]} <span style="color:#64748B;font-weight:500">· {names_t.get(r0["tech"], r0["tech"])}</span></div>'
-                    f'<div class="de">{r0["eq_type"]} {r0["brand"]} · {r0["equipement_id"]}</div><div class="chips2">{chips}</div></div>'
-                    f'<div class="eu" style="color:#60A5FA">{int((g["in_van"] | g["ref"].map(lambda x, p=pid: f"{p}|{x}" in loaded)).sum())}/{len(g)}<small>à bord</small></div></div>',
-                    unsafe_allow_html=True)
-        todo = g[~g["in_van"] & (g["in_shop"] > 0) & ~g["ref"].map(lambda x, p=pid: f"{p}|{x}" in loaded)]
-        if len(todo):
-            if c2.button(f"Charger {len(todo)} pièce(s)", key=f"load{pid}", type="primary", width="stretch"):
-                for p in todo.itertuples():
-                    bus.emit("decision", source="bureau", agent="Agent Camion", ref=f"{pid}|{p.ref}",
-                             title=f"Agent Camion · {p.ref} chargée pour {names_t.get(p.tech, p.tech)}",
-                             detail=f"{p.client} · validé par le magasinier", cat="ops", status="validé")
-                st.rerun()
-        else:
-            c2.markdown('<span class="status ok">prêt</span>', unsafe_allow_html=True)
-    st.caption(f"{t['planif_id'].nunique() - min(8, t['planif_id'].nunique())} autres dépannages préparés de la même façon. "
-               "Les heures libérées servent aux contrôles F-gas déjà sur la tournée.")
+    kpi(c[0], "Dépannages demain", N(t["planif_id"].nunique()), f"{N(t['tech'].nunique())} camions")
+    kpi(c[1], "Pièces à charger ce soir", N(int(t["status"].eq("load").sum())), "disponibles au magasin", "ice")
+    kpi(c[2], "Pièces à commander", N(int(t["status"].eq("order").sum())), "absentes des deux magasins", "red")
+    st.markdown('<div class="vleg"><span class="ok">à bord</span><span class="ld">à charger ce soir</span>'
+                '<span class="or">à commander</span></div>', unsafe_allow_html=True)
+    vans = list(t.groupby("tech", sort=False))
+    for i in range(0, min(len(vans), 6), 2):
+        cols = st.columns(2, gap="medium")
+        for col, (tech, g) in zip(cols, vans[i:i + 2]):
+            parts = g.drop_duplicates("ref")
+            with col.container(border=True):
+                jobs_ = g.drop_duplicates("planif_id")
+                st.markdown(f'<div class="vhead"><b>{names_t.get(tech, tech)}</b><span>{len(jobs_)} dépannage(s) · '
+                            f'{", ".join(jobs_["client"].head(2))}{"…" if len(jobs_) > 2 else ""}</span></div>'
+                            + van_svg(list(zip(parts["ref"], parts["status"]))), unsafe_allow_html=True)
+                todo = parts[parts["status"].eq("load")]
+                if len(todo):
+                    if st.button(f"Charger {len(todo)} pièce(s) ce soir", key=f"load{tech}", type="primary", width="stretch"):
+                        for p in todo.itertuples():
+                            bus.emit("decision", source="bureau", agent="Agent Camion", ref=f"{tech}|{p.ref}",
+                                     title=f"Agent Camion · {p.ref} chargée pour {names_t.get(tech, tech)}",
+                                     detail="validé par le magasinier", cat="ops", status="validé")
+                        st.rerun()
+                else:
+                    st.markdown('<span class="status ok">prêt pour demain</span>', unsafe_allow_html=True)
+    st.caption(f"{max(0, len(vans) - 6)} autres camions préparés de la même façon. Les heures libérées servent aux contrôles F-gas de la tournée.")
     st.write("")
     st.markdown("##### Pourquoi préparer les camions")
     st.markdown(f"""<div class="today">
