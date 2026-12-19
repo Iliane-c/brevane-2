@@ -193,6 +193,10 @@ h1, h2, h3, h4 {font-family: Inter, system-ui, sans-serif !important; letter-spa
 .brandbar b {color:#E5E7EB; font-weight:650;}
 .wahead .av svg {display:block;}
 .hn, .val, .num, .eu, .sb b, .br b, .lv b, .bc .hn, .roi .num, .acc .num {font-variant-numeric: tabular-nums !important;}
+.warnbox {background:#2A1A05; border:1px solid #78350F; color:#FCD34D; border-radius:8px; padding:7px 10px; font-size:12px; margin:4px 0 6px;}
+.guard {display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; margin: 6px 0 14px;}
+.guard div {background:#111723; border:1px solid #1F2937; border-radius:12px; padding:12px 14px; font-size:12.5px; color:#94A3B8;}
+.guard b {display:block; color:#E5E7EB; font-size:13.5px; margin-bottom:4px;}
 </style>"""
 
 

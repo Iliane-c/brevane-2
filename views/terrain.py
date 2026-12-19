@@ -79,10 +79,16 @@ with st.container(key="phone"):
             st.caption("Ce client a des machines en retard de contrôle F-gas : le bureau sera prévenu.")
         heard = None
         if os.getenv("GROQ_API_KEY"):
-            audio = st.audio_input("Appuyez et parlez", key="t_audio")
+            audio = st.audio_input("Dicter le compte-rendu", key=f"t_audio_{job['planif_id']}")
             if audio is not None:
-                with st.spinner("Transcription"):
-                    heard = capture.transcribe(audio.getvalue())
+                raw = audio.getvalue()
+                sig = hash(raw)
+                if st.session_state.get("t_sig") != sig:
+                    st.session_state["t_sig"] = sig
+                    with st.spinner("Transcription"):
+                        heard = capture.transcribe(raw)
+                    if heard is None:
+                        st.warning("Transcription indisponible : utilisez le micro du clavier.")
         example = (f"Ça ne refroidissait plus. J'ai changé le ventilateur évaporateur et fait une recharge de 0,8 kg de "
                    f"{fluid if isinstance(fluid, str) else 'fluide'}. Une heure quinze sur place. "
                    "Le client veut un devis pour remplacer la vieille chambre froide.")

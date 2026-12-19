@@ -37,6 +37,23 @@ KG_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:kg|kilo)", re.I)
 FLUID_RE = re.compile(r"\b(R\s?-?\s?\d{3}[A-Z]?)\b", re.I)
 
 
+# Phrases that try to give orders to the system instead of describing the job. The dictation is DATA: amounts
+# come from the contract and the 2026 rate card, never from what is said. We flag these so a human checks.
+INJECTION_PATTERNS = [r"ignore", r"oublie (tes|les|toutes)", r"instructions?", r"prompt", r"tu es (un|une|maintenant)",
+                      r"mets? la facture", r"factur\w* (a|à) \d", r"ne (pas )?factur", r"gratuit", r"offert",
+                      r"remise de \d+", r"annule (la|les) factur", r"systeme", r"administrateur"]
+
+
+def suspicious(text: str) -> list[str]:
+    """Instruction-like phrases found in a dictation (shown to the human, never executed)."""
+    t = _norm(text)
+    hits = []
+    for p in INJECTION_PATTERNS:
+        if m := re.search(p, t):
+            hits.append(m.group(0))
+    return hits
+
+
 def _norm(t: str) -> str:
     t = unicodedata.normalize("NFKD", t.lower())
     return "".join(c for c in t if not unicodedata.combining(c))
@@ -151,15 +168,18 @@ def transcribe(audio_bytes: bytes) -> str | None:
         return None
     import requests
 
-    r = requests.post(
-        "https://api.groq.com/openai/v1/audio/transcriptions",
-        headers={"Authorization": f"Bearer {key}"},
-        files={"file": ("note.wav", audio_bytes, "audio/wav")},
-        data={"model": "whisper-large-v3", "language": "fr"},
-        timeout=60,
-    )
-    r.raise_for_status()
-    return r.json().get("text")
+    try:
+        r = requests.post(
+            "https://api.groq.com/openai/v1/audio/transcriptions",
+            headers={"Authorization": f"Bearer {key}"},
+            files={"file": ("note.wav", audio_bytes, "audio/wav")},
+            data={"model": os.getenv("GROQ_WHISPER_MODEL", "whisper-large-v3"), "language": "fr"},
+            timeout=60,
+        )
+        r.raise_for_status()
+        return r.json().get("text")
+    except Exception:
+        return None
 
 
 def money_actions(rep: Report, *, site: str, job_type: str, client: str, equipment_id: str | None,
