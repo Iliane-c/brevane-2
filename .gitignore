@@ -17,3 +17,6 @@ dist/
 
 # Internal notes (never committed)
 HANDOFF.md
+
+# Streamlit secrets (API keys)
+.streamlit/secrets.toml

@@ -197,6 +197,18 @@ h1, h2, h3, h4 {font-family: Inter, system-ui, sans-serif !important; letter-spa
 .guard {display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; margin: 6px 0 14px;}
 .guard div {background:#111723; border:1px solid #1F2937; border-radius:12px; padding:12px 14px; font-size:12.5px; color:#94A3B8;}
 .guard b {display:block; color:#E5E7EB; font-size:13.5px; margin-bottom:4px;}
+.badge.ops {background:#0F1B2E; color:#93C5FD; border:1px solid #1E3A5F;}
+.chips2 {display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;}
+.pc {font: 500 11px 'JetBrains Mono', ui-monospace, monospace; padding:3px 8px; border-radius:6px; border:1px solid;}
+.pc small {font: 500 10px Inter; margin-left:6px; opacity:.85;}
+.pc.ok {color:#34D399; border-color:#065F46; background:#052E22;} .pc.shop {color:#FBBF24; border-color:#78350F; background:#2A1A05;}
+.pc.no {color:#F87171; border-color:#5F1E1E; background:#2A1212;}
+.pl {display:grid; grid-template-columns: 1.7fr 110px 80px 80px 1fr 130px; gap:14px; align-items:center; padding:12px 0; border-bottom:1px solid #1F2937; font-size:13px;}
+.pl b {color:#E5E7EB;} .pl small {display:block; font: 400 11px Inter; color:#64748B; margin-top:2px;}
+.pl .num {font: 650 15px Inter, sans-serif; color:#E5E7EB; text-align:right; font-variant-numeric: tabular-nums;} .pl .num.sm {font-size:13px; color:#CBD5E1;}
+.pl .rbar {height:8px; background:#1F2937; border-radius:99px; overflow:hidden;} .pl .rbar div {height:100%; border-radius:99px;}
+.pl.tot {border-bottom:0;} .pl.tot .num {font-size:18px; color:#34D399;}
+@media (max-width: 900px) {.pl {grid-template-columns: 1fr 110px;} .pl .num.sm, .pl .rbar {display:none;}}
 </style>"""
 
 

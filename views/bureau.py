@@ -9,12 +9,12 @@ from __future__ import annotations
 import hashlib
 import time
 
-import altair as alt
 import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
 from brevane2.ui import brand
+from brevane2 import truck
 from brevane2 import bridge, bus, capture, facts, fgas, flows, geo, leaks, replay, spine, workflows
 from brevane2.data import AS_OF, DATA, equipment, invoices, jobs
 
@@ -315,6 +315,7 @@ AG_META = {  # agent key -> (name, initials, category)
     "invoice": ("Agent Facture", "FA", "cash"), "warranty": ("Agent Garantie", "GA", "cash"),
     "dispute": ("Agent Anti-litige", "AL", "cash"), "fgas": ("Agent F-gas", "FG", "pipe"),
     "quote": ("Agent Devis", "DV", "pipe"), "renewal": ("Agent Contrats", "CT", "pipe"),
+    "truck": ("Agent Camion", "CM", "ops"),
 }
 AG_BY_NAME = {v[0]: k for k, v in AG_META.items()}
 
@@ -340,13 +341,13 @@ PCT = lambda v: f"{v:.0%}".replace("%", " %")  # noqa: E731
 st.markdown(f"""<div class="bar">{brand.lockup("Chaque intervention terrain devient une facture, un contrat ou une garantie, validée par votre équipe", 40)}
   <div class="chips"><span class="chip">exports Paris et Lyon au <b>{AS_OF:%d/%m/%Y}</b></span>
   <span class="chip">mode <b>shadow</b> : rien n'est écrit dans Sage ou EBP</span></div></div>""", unsafe_allow_html=True)
-MAIN = ["Aujourd'hui", "Un seul Brévane", "Novembre rejoué", "Plan de sauvegarde", "Détails"]
+MAIN = ["Aujourd'hui", "Premier passage", "Un seul Brévane", "Novembre rejoué", "Plan de sauvegarde", "Détails"]
 DETAILS = ["Parcours live", "Agents et canal client", "Radar F-gas", "Facturation", "Architecture"]
 main = st.segmented_control("Vue", MAIN, default=MAIN[0], label_visibility="collapsed", key="view") or MAIN[0]
 if main == "Détails":
     role = st.segmented_control("Détail", DETAILS, default=DETAILS[0], label_visibility="collapsed", key="detail") or DETAILS[0]
 else:
-    role = {"Aujourd'hui": "En direct", "Un seul Brévane": "Pont", "Novembre rejoué": "Replay novembre",
+    role = {"Aujourd'hui": "En direct", "Premier passage": "Camion", "Un seul Brévane": "Pont", "Novembre rejoué": "Replay novembre",
             "Plan de sauvegarde": "Cockpit Marion"}[main]
 st.write("")
 
@@ -371,6 +372,62 @@ if role == "Replay novembre":
                   'le jour même, contrats à reconduction expresse relancés à J-60.</div>', unsafe_allow_html=True)
 
 # ================================================================== LIVE (three surfaces, one journal)
+# ================================================================== FIRST VISIT = LAST VISIT (Agent Camion)
+elif role == "Camion":
+    rc = truck.returns_cost()
+    names_t = replay._techs()
+    hit = f"{rc['hit_rate'] * 100:.0f}"
+    st.markdown(f"""<div class="today">
+      <div class="tc"><div class="lab">Interventions qui sont des retours</div><div class="hn" style="color:#F87171">{PCT(rc['share'])}</div>
+        <div class="sub">{N(rc['returns'])} retours sur {N(rc['visits'])} interventions en 12 mois : le technicien est venu, la pièce
+        manquait, il revient. Environ {rc['trip_min']:.0f} min de trajet et {rc['onsite_min']:.0f} min sur place, jamais refacturés.</div></div>
+      <div class="tc"><div class="lab">Retours qu'on pouvait prévoir</div><div class="hn" style="color:#FBBF24">{hit} %</div>
+        <div class="sub">Test sur {N(rc['returns_tested'])} retours de juin à novembre 2026 : la pièce utilisée faisait partie des
+        {truck.TOP_K} pièces que l'agent aurait proposées, en n'apprenant que sur l'historique d'avant juin.</div></div>
+      <div class="tc"><div class="lab">Capacité rendue aux équipes</div><div class="hn" style="color:#34D399">{N(int(round(rc['hours_freed'], -2)))} h</div>
+        <div class="sub">par an d'intervention libérées, soit le volume de travail de {rc['fte_freed']:.0f} techniciens
+        ({N(round(rc['tech_hours_year']))} h d'intervention par an et par technicien, mesurées). Sans embaucher.</div></div>
+    </div>""", unsafe_allow_html=True)
+    st.markdown('<div class="exline"><span class="lab">Pourquoi</span> « Au premier passage on règle 9 pannes sur 10. Le reste, '
+                'c\'est des pièces spéciales. » Planificateur Paris · « Il n\'y a pas de base de pannes. Tout est dans la tête '
+                'des anciens. » Technicien junior, Lyon</div>', unsafe_allow_html=True)
+    st.write("")
+    t = truck.tomorrow()
+    st.markdown("##### Préparation des camions pour la tournée du 1er décembre")
+    st.caption("Chaque soir, l'Agent Camion lit les dépannages du lendemain, prédit les pièces probables à partir des "
+               "réparations passées sur la même machine, et vérifie le stock du camion. Le magasinier valide le chargement.")
+    loaded = {r["ref"] for r in bus.rows(kind="decision", limit=2000) if r["agent"] == "Agent Camion"}
+    miss = t[~t["in_van"]]
+    c = st.columns(3)
+    kpi(c[0], "Dépannages demain", N(t["planif_id"].nunique()), "Paris et Lyon")
+    kpi(c[1], "Pièces probables absentes du camion", N(len(miss)), f"dont {N(int((miss['in_shop'] > 0).sum()))} disponibles au magasin", "red")
+    kpi(c[2], "Chargées ce soir", N(sum(1 for _ in loaded)), "validées par le magasinier", "ok")
+    st.write("")
+    for pid, g in list(t.groupby("planif_id", sort=False))[:8]:
+        r0 = g.iloc[0]
+        chips = "".join(
+            f'<span class="pc {"ok" if p.in_van or f"{pid}|{p.ref}" in loaded else ("shop" if p.in_shop else "no")}">'
+            f'{p.ref}<small>{"dans le camion" if p.in_van else ("chargée" if f"{pid}|{p.ref}" in loaded else ("au magasin" if p.in_shop else "à commander"))}</small></span>'
+            for p in g.itertuples())
+        c1, c2 = st.columns([6, 1.3], vertical_alignment="center")
+        c1.markdown(f'<div class="inbox b" style="--c:#60A5FA">{badge("Agent Camion")}<div><div class="ti">{r0["slot"][:5]} · '
+                    f'{r0["client"]} <span style="color:#64748B;font-weight:500">· {names_t.get(r0["tech"], r0["tech"])}</span></div>'
+                    f'<div class="de">{r0["eq_type"]} {r0["brand"]} · {r0["equipement_id"]}</div><div class="chips2">{chips}</div></div>'
+                    f'<div class="eu" style="color:#60A5FA">{int((g["in_van"] | g["ref"].map(lambda x, p=pid: f"{p}|{x}" in loaded)).sum())}/{len(g)}<small>à bord</small></div></div>',
+                    unsafe_allow_html=True)
+        todo = g[~g["in_van"] & (g["in_shop"] > 0) & ~g["ref"].map(lambda x, p=pid: f"{p}|{x}" in loaded)]
+        if len(todo):
+            if c2.button(f"Charger {len(todo)} pièce(s)", key=f"load{pid}", type="primary", width="stretch"):
+                for p in todo.itertuples():
+                    bus.emit("decision", source="bureau", agent="Agent Camion", ref=f"{pid}|{p.ref}",
+                             title=f"Agent Camion · {p.ref} chargée pour {names_t.get(p.tech, p.tech)}",
+                             detail=f"{p.client} · validé par le magasinier", cat="ops", status="validé")
+                st.rerun()
+        else:
+            c2.markdown('<span class="status ok">prêt</span>', unsafe_allow_html=True)
+    st.caption(f"{t['planif_id'].nunique() - min(8, t['planif_id'].nunique())} autres dépannages préparés de la même façon. "
+               "Les heures libérées servent aux contrôles F-gas déjà sur la tournée.")
+
 # ================================================================== ONE BRÉVANE (Paris <-> Lyon bridge)
 elif role == "Pont":
     bs = bridge.summary()
@@ -656,41 +713,47 @@ elif role == "Cockpit Marion":
             "warranty": hc[2].slider("Garanties récupérées", 0, 100, 80, 5, format="%d%%") / 100,
             "dispute": hc[2].slider("Litiges évités", 0, 100, 90, 5, format="%d%%") / 100,
         }
-    run = workflows.yearly_run_rate(real)
-    pct = run / workflows.SAFEGUARD_TARGET_EUR
-    plan = workflows.cash_plan(real)
-    gl, gr = st.columns([1, 1.6])
-    with gl:
-        color = OK if pct >= 1 else (AMBER if pct >= 0.7 else RED)
-        r_, circ = 74, 2 * 3.14159 * 74
-        dash = min(pct, 1.0) * circ
-        st.markdown(f'''<div class="kpi" style="display:flex;flex-direction:column;align-items:center;text-align:center">
-            <div class="lab">Objectif plan de sauvegarde · {EUR(workflows.SAFEGUARD_TARGET_EUR)}/an</div>
-            <svg viewBox="0 0 180 180" width="210" height="210" style="margin:6px 0">
-              <defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#5CE1E6"/><stop offset="1" stop-color="{color}"/></linearGradient></defs>
-              <circle cx="90" cy="90" r="{r_}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="14"/>
-              <circle cx="90" cy="90" r="{r_}" fill="none" stroke="url(#gg)" stroke-width="14" stroke-linecap="round"
-                stroke-dasharray="{dash:.1f} {circ:.1f}" transform="rotate(-90 90 90)"/>
-              <text x="90" y="88" text-anchor="middle" fill="#EAF2FF" style="font:700 38px JetBrains Mono,monospace">{pct:.0%}</text>
-              <text x="90" y="112" text-anchor="middle" fill="#8394AD" style="font:600 11px Inter,sans-serif">de l\'objectif</text>
-            </svg>
-            <div class="val" style="color:{color};font-size:1.6rem">+{EUR(run)}/an</div>
-            <div class="sub">en régime de croisière · 6 workflows · zéro embauche · chaque action validée par un humain</div>
-            <div class="sub" style="margin-top:10px;color:#EAF2FF">Cash encaissé janvier à juin 2027 : <b>{EUR(plan["eur"].sum())}</b></div>
-            </div>''', unsafe_allow_html=True)
-    with gr:
-        names = {"fgas": "Contrôles F-gas", "invoice": "Facture J+0", "renewal": "Renouvellements",
-                 "quote": "Devis J+0", "warranty": "Garanties", "dispute": "Litiges évités",
-                 "rattrapage": "Rattrapage factures < 6 sem."}
-        plan["levier"] = plan["workflow"].map(names)
-        order = list(workflows.MONTHS)
-        bars = alt.Chart(plan).mark_bar().encode(
-            x=alt.X("mois:N", sort=order, title=None, axis=alt.Axis(labelAngle=0)), y=alt.Y("sum(eur):Q", title="€ encaissés / mois", axis=alt.Axis(format="~s")),
-            color=alt.Color("levier:N", title=None, legend=alt.Legend(orient="right", labelLimit=220),
-                            scale=alt.Scale(range=["#5CE1E6", "#3DFFA2", "#FFB547", "#A78BFA", "#60A5FA", "#F472B6", "#FF4D3D"])),
-            tooltip=["mois", "levier", alt.Tooltip("sum(eur):Q", format=",.0f", title="€")])
-        st.markdown("**Cash encaissé au 1er semestre 2027, mois par mois** (montée en charge de janvier à avril)")
-        st.altair_chart(bars.properties(height=290), width="stretch")
+    pl = workflows.pnl(real)
+    cash = workflows.cash_one_off()
+    cap = workflows.capacity(real["fgas"])
+    res = float(pl["result"].sum())
+    pct = res / workflows.SAFEGUARD_TARGET_EUR
+    color = OK if pct >= 1 else (AMBER if pct >= 0.6 else RED)
+    circ = 2 * 3.14159 * 54
+    st.markdown(f"""<div class="today">
+      <div class="tc"><div class="lab">Résultat en plus, par an</div>
+        <div style="display:flex;align-items:center;gap:14px;margin:8px 0 4px">
+          <svg viewBox="0 0 130 130" width="104" height="104"><circle cx="65" cy="65" r="54" fill="none" stroke="#1F2937" stroke-width="11"/>
+          <circle cx="65" cy="65" r="54" fill="none" stroke="{color}" stroke-width="11" stroke-linecap="round"
+            stroke-dasharray="{min(pct, 1) * circ:.1f} {circ:.1f}" transform="rotate(-90 65 65)"/>
+          <text x="65" y="72" text-anchor="middle" fill="#E5E7EB" style="font:650 24px Inter,sans-serif">{pct * 100:.0f} %</text></svg>
+          <div><div class="hn" style="margin:0">{EUR(res)}</div><div class="sub">de l'objectif de {EUR(workflows.SAFEGUARD_TARGET_EUR)}
+          de résultat fixé par l'administratrice</div></div></div>
+        <div class="sub">Salaires inchangés (ni embauche, ni licenciement) : seul le coût des achats est déduit.</div></div>
+      <div class="tc"><div class="lab">Trésorerie récupérée au 1er semestre 2027</div><div class="hn" style="color:#60A5FA">{EUR(cash['eur'].sum())}</div>
+        <div class="sub">{" · ".join(f"{r.label} : {EUR(r.eur)}" for r in cash.itertuples())}.
+        La banque a coupé le découvert : ce cash compte double.</div></div>
+      <div class="tc"><div class="lab">Capacité, sans embaucher</div><div class="hn" style="color:#34D399">{N(int(round(cap['freed_h'], -2)))} h / an</div>
+        <div class="sub">libérées en évitant les retours (≈ {cap['fte']:.0f} techniciens). Les contrôles F-gas en utilisent
+        {N(int(round(cap['fgas_h'], -2)))} h ({cap['check_min']:.0f} min chacun) : ce revenu ne coûte rien de plus.
+        Il reste {N(int(round(cap['left_h'], -2)))} h pour d'autres interventions.</div></div>
+    </div>""", unsafe_allow_html=True)
+    st.markdown("#### D'où vient le résultat")
+    st.caption("Résultat = chiffre d'affaires calculé sur vos exports × part réalisée (hypothèse prudente, modifiable ci-dessus) "
+               "× marge. Les litiges évités apportent de la trésorerie, pas du résultat : ils sont comptés dans la trésorerie.")
+    top_r = float(pl["result"].max())
+    rows = "".join(
+        f'<div class="pl"><div><b>{r.label}</b><small>{r.note}</small></div>'
+        f'<div class="num sm">{EUR(r.revenue)}<small>CA par an</small></div>'
+        f'<div class="num sm">× {r.realization * 100:.0f} %<small>réalisé</small></div>'
+        f'<div class="num sm">× {r.margin * 100:.0f} %<small>marge</small></div>'
+        f'<div class="rbar"><div style="width:{r.result / top_r * 100:.0f}%;background:#34D399"></div></div>'
+        f'<div class="num">{EUR(r.result)}<small>résultat</small></div></div>' for r in pl.itertuples())
+    rows += (f'<div class="pl tot"><div><b>Total</b><small>avec l\'équipe actuelle, 0 € investi</small></div><div></div><div></div><div></div>'
+             f'<div></div><div class="num">{EUR(res)}<small>{pct * 100:.0f} % de l\'objectif</small></div></div>')
+    st.markdown(f'<div class="roit">{rows}</div>', unsafe_allow_html=True)
+    st.caption(f"Non chiffré ici : les {bridge.summary()['chains']} enseignes clientes des deux pôles "
+               f"({EUR(bridge.summary()['chain_ca'])} de CA sur 12 mois), avec un tarif et un contrat cadre uniques.")
     st.write("")
     st.markdown("#### Les 6 agents, classés par ROI")
     st.caption("Gain annuel calculé sur vos exports · volume = brouillons préparés en novembre 2026 (replay) · "

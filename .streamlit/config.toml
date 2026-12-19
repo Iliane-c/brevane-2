@@ -1,8 +1,15 @@
 [theme]
-primaryColor = "#C0392B"
-backgroundColor = "#FAF8F5"
-secondaryBackgroundColor = "#F0ECE6"
-textColor = "#1F1F1F"
+base = "dark"
+primaryColor = "#059669"
+backgroundColor = "#0B0F17"
+secondaryBackgroundColor = "#111723"
+textColor = "#E5E7EB"
+borderColor = "#1F2937"
+baseRadius = "10px"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&display=swap"
+chartCategoricalColors = ["#34D399", "#60A5FA", "#FBBF24", "#F87171", "#94A3B8", "#A3E635", "#22D3EE"]
 
 [server]
 headless = true

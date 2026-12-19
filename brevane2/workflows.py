@@ -10,7 +10,7 @@ from functools import lru_cache
 
 import pandas as pd
 
-from brevane2 import fgas, leaks
+from brevane2 import facts, fgas, leaks
 from brevane2.data import AS_OF, DATA, fr_date
 
 
@@ -106,7 +106,7 @@ def triggered_by_report(res: dict, *, client: str, equipment_id: str | None) -> 
     return out
 
 
-SAFEGUARD_TARGET_EUR = 1_000_000  # CR CODIR 2026-11-19: "roughly €1M better net result per year"
+SAFEGUARD_TARGET_EUR = facts.safeguard_target()  # parsed from CR CODIR 2026-11-19
 MONTHS = ["janv. 2027", "févr. 2027", "mars 2027", "avr. 2027", "mai 2027", "juin 2027"]
 RAMP = [0.25, 0.5, 0.75, 1.0, 1.0, 1.0]  # adoption ramp-up, from the first week of January
 
@@ -128,3 +128,68 @@ def cash_plan(realization: dict[str, float]) -> pd.DataFrame:
 
 def yearly_run_rate(realization: dict[str, float]) -> float:
     return sum(w.gain_eur_year * realization.get(w.key, 1.0) for w in catalog())
+
+
+# ------------------------------------------------------------------ what lands in Brévane's P&L, cash and capacity
+MARGIN_NOTE = {
+    "invoice": "100 % : le travail est fait, les pièces déjà payées",
+    "fgas": "100 % : main-d'œuvre seule, technicien déjà sur place",
+    "quote": "marge après achats des comptes 2025",
+    "renewal": "marge après achats des comptes 2025",
+    "warranty": "100 % : avoir du fabricant",
+}
+LABEL = {"invoice": "Interventions faites, jamais facturées", "fgas": "Contrôles F-gas obligatoires",
+         "quote": "Devis envoyés le jour même", "renewal": "Contrats sauvés par la relance J-60",
+         "warranty": "Garanties réclamées à temps"}
+
+
+def gross_margin(year: str = "2025") -> float:
+    """1 - purchases / revenue, from the DAF's simplified accounts. Salaries are fixed (no hiring, no firing)."""
+    a = facts.accounts()
+    return 1 - a["Achats consommés (matériel, pièces, sous-traitance)"][year] / a["Chiffre d'affaires"][year]
+
+
+def pnl(realization: dict[str, float]) -> pd.DataFrame:
+    """Yearly net-result impact per lever = revenue x realization x margin."""
+    gm = gross_margin()
+    margin = {"invoice": 1.0, "fgas": 1.0, "quote": gm, "renewal": gm, "warranty": 1.0}
+    rows = []
+    for w in catalog():
+        if w.key not in margin:
+            continue  # disputes bring cash, not result
+        r = realization.get(w.key, 1.0)
+        rows.append({"key": w.key, "label": LABEL[w.key], "revenue": w.gain_eur_year, "realization": r,
+                     "margin": margin[w.key], "result": w.gain_eur_year * r * margin[w.key], "note": MARGIN_NOTE[w.key]})
+    return pd.DataFrame(rows).sort_values("result", ascending=False)
+
+
+def cash_one_off() -> pd.DataFrame:
+    """Cash that comes in once, in H1 2027."""
+    from brevane2 import spine
+    from brevane2.data import invoices
+    b = leaks.monday_brief(AS_OF)
+    sp = spine.stats()
+    inv = invoices()
+    lyon_ca = float(inv[(inv["site"].eq("Lyon")) & (inv["date"] > AS_OF - pd.DateOffset(years=1)) & (inv["date"] <= AS_OF)]["amount_ht"].sum())
+    days = sp["lyon_invoice_delay_days"] - sp["paris_app_invoice_delay_days"]
+    return pd.DataFrame([
+        {"label": "Factures encore dans la règle des 6 semaines", "eur": b["unbilled_recoverable_eur"],
+         "note": f"{b['unbilled_recoverable_jobs']} interventions"},
+        {"label": "Factures contestées débloquées", "eur": b["wrongly_billed_eur"],
+         "note": f"{b['wrongly_billed_jobs']} litiges « je suis sous contrat »"},
+        {"label": "Lyon facturé comme Paris", "eur": lyon_ca / 365 * days,
+         "note": f"{days:.0f} jours plus tôt sur {lyon_ca / 1e6:.2f} M€ de CA annuel".replace(".", ",")},
+    ])
+
+
+def capacity(fgas_accept: float) -> dict:
+    """Technician hours freed by first-visit fixes vs hours needed for the F-gas checks."""
+    from brevane2 import truck
+    from brevane2.data import jobs
+    rc = truck.returns_cost()
+    j = jobs()
+    y = j[(j["date"] > AS_OF - pd.DateOffset(years=1)) & (j["date"] <= AS_OF) & j["done"]]
+    check_min = float(y.loc[y["type"].eq("leak_check"), "minutes"].median())
+    need = fgas.summary(AS_OF)["overdue_out_of_contract"] * fgas_accept * check_min / 60
+    return {"freed_h": rc["hours_freed"], "fte": rc["fte_freed"], "fgas_h": need, "check_min": check_min,
+            "left_h": rc["hours_freed"] - need}

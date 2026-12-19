@@ -120,7 +120,7 @@ def _contract_on(jobs: pd.DataFrame) -> pd.Series:
 @lru_cache
 def jobs() -> pd.DataFrame:
     """One row per field visit, Paris + Lyon, with contract tier, parts and invoice link."""
-    idf = _csv("interventions/interventions_idf.csv")
+    idf = _csv("interventions/interventions_idf.csv").drop_duplicates()  # export repeats some rows verbatim
     paris = pd.DataFrame({
         "site": "Paris", "job_id": idf["intervention_id"], "date": fr_date(idf["debut_intervention"]),
         "client": idf["client_ref"], "equipment_id": idf["equipement_id"], "type": idf["type"].map(TYPE_IDF),
