@@ -275,7 +275,7 @@ def live_feed():
                 lines = obj["data"].get("lines") or []
                 det = f'{obj["detail"]} · {obj["data"].get("tech_name", "")} · approval {obj["data"].get("human", "")}'
                 if lines:
-                    det += " · " + " · ".join(f"{x['Line']} €{x['Total']:.0f}" for x in lines[:4])
+                    det += " · " + " · ".join(f"{x.get('Line', x.get('Ligne', ''))} €{float(x.get('Total', x.get('Total HT', 0)) or 0):.0f}" for x in lines[:4])
                 warn = obj["data"].get("warning")
                 c1.markdown('<span class="status ok" style="margin-bottom:4px">live from the field</span>'
                             + (f'<div class="warnbox">{warn}</div>' if warn else "")
