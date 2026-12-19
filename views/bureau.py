@@ -13,7 +13,7 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
-from brevane2.ui import brand
+from brevane2.ui import brand, hero
 from brevane2.ui.van import van_svg
 from brevane2 import truck
 from brevane2 import bridge, bus, capture, facts, fgas, flows, geo, leaks, replay, spine, workflows
@@ -361,6 +361,9 @@ st.markdown(f"""<div class="bar">{brand.lockup("From the field to the invoice, n
   <div class="chips"><span class="chip">Paris and Lyon exports as of <b>{AS_OF:%d/%m/%Y}</b></span>
   <span class="chip"><b>shadow</b> mode: nothing is written to Sage or EBP</span>
   {'<span class="chip demo">demo mode</span>' if DEMO else ''}</div></div>""", unsafe_allow_html=True)
+if (st.session_state.get("view") or "Home") == "Home":
+    _hc = home_counts()
+    st.markdown(hero.html(_hc["to_bill_eur"], _hc["to_bill_n"], _hc["fgas_n"]), unsafe_allow_html=True)
 NAV = {  # organised like field-service software: by work object, along the life of an intervention
     "Home": [("To do", "En direct")],
     "Planning": [("Van loading", "Camion"), ("F-gas checks on the round", "Agents et canal client"),

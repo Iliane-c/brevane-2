@@ -1,4 +1,6 @@
-# Brévane OS · from the field to the invoice, nothing typed twice
+# Setpoint. — every job back to setpoint
+
+> AI-native operations for **Brévane Froid & Cuisine** (Brévane OS). The technician's “done” is the prompt: agents draft, Brévane's contracts price, a human approves.
 
 **Kaoly Hackathon · Paris · 19 December 2026 · team The Risers**
 
