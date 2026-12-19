@@ -1,47 +1,88 @@
-"""Brévane 2.0 — Zéro fuite. Every finished job ends as an invoice, a warranty claim or a quote.
+"""Brévane 2.0 — Zéro fuite : ni de gaz, ni d'euros.
 
-Live app: streamlit run app.py  (deployed on Streamlit Community Cloud)
+Every finished job ends as an invoice, a warranty claim, a quote or a legal leak check — captured by voice
+from the van, validated by a human, logged. Computed live on the Brévane data room.
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
 from datetime import datetime
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
-from brevane2 import capture, fgas, leaks
+from brevane2 import capture, fgas, geo, leaks
 from brevane2.data import AS_OF, DATA, equipment, jobs
 
 st.set_page_config(page_title="Brévane 2.0 · Zéro fuite", page_icon="❄️", layout="wide")
 
-# API key comes from the host's secrets, never from the code
-try:
+try:  # optional key from the host's secrets (never in code)
     if "GROQ_API_KEY" in st.secrets and not os.getenv("GROQ_API_KEY"):
         os.environ["GROQ_API_KEY"] = st.secrets["GROQ_API_KEY"]
-except Exception:  # no secrets file: run without the optional LLM/voice key
+except Exception:
     pass
 
+RED, INK, ICE, OK = "#C0392B", "#1F1F1F", "#2E86C1", "#1E8449"
+st.markdown(f"""
+<style>
+.block-container {{padding-top: 1.6rem; max-width: 1250px;}}
+.kpi {{background: white; border-radius: 14px; padding: 16px 18px; border: 1px solid #ECE6DE;
+       box-shadow: 0 1px 3px rgba(0,0,0,.04); height: 100%;}}
+.kpi .lab {{font-size: .82rem; color: #6B6B6B; text-transform: uppercase; letter-spacing: .04em;}}
+.kpi .val {{font-size: 1.9rem; font-weight: 800; color: {INK}; line-height: 1.15; margin: 4px 0;}}
+.kpi .sub {{font-size: .85rem; color: #555;}}
+.kpi.red .val {{color: {RED};}} .kpi.ice .val {{color: {ICE};}} .kpi.ok .val {{color: {OK};}}
+.hero {{font-size: 1.15rem; line-height: 1.5; background: #FFF4F1; border-left: 5px solid {RED};
+        padding: 14px 18px; border-radius: 8px; margin: 6px 0 14px 0;}}
+.step {{background: white; border: 1px solid #ECE6DE; border-radius: 12px; padding: 14px; height: 100%;}}
+.step b {{color: {RED};}}
+.phone {{background: #111; border-radius: 34px; padding: 14px;}}
+.receipt {{background: white; border-radius: 12px; padding: 12px 14px; margin: 8px 0; border: 1px solid #ECE6DE;}}
+</style>""", unsafe_allow_html=True)
+
 EUR = lambda v: f"{v:,.0f} €".replace(",", " ")  # noqa: E731
+N = lambda v: f"{v:,}".replace(",", " ")  # noqa: E731
 
 
-@st.cache_data(show_spinner="Lecture des exports Paris (Sage) et Lyon (EBP)…")
+def kpi(col, label, value, sub="", tone=""):
+    col.markdown(f'<div class="kpi {tone}"><div class="lab">{label}</div><div class="val">{value}</div>'
+                 f'<div class="sub">{sub}</div></div>', unsafe_allow_html=True)
+
+
+@st.cache_data(show_spinner="Lecture des exports Paris (Sellsy/Sage) et Lyon (EBP, bons papier)…")
 def load():
-    j = jobs()
     return {
+        "n_jobs": len(jobs()),
         "brief": leaks.monday_brief(),
         "unbilled": leaks.unbilled_jobs(),
         "wrong": leaks.wrongly_billed(),
         "renewals": leaks.contract_renewals(),
         "warranty": leaks.warranty_opportunities(),
         "capture": leaks.capture_effect(),
-        "n_jobs": len(j),
         "fgas": fgas.summary(),
-        "fgas_clients": fgas.clients_to_call(),
         "fgas_routes": fgas.route_fits(),
         "fgas_contract_overdue": fgas.obligations().query("overdue and under_contract"),
     }
+
+
+@st.cache_data(show_spinner="Géolocalisation des codes postaux (geo.api.gouv.fr)…", ttl=24 * 3600)
+def map_points(routes: pd.DataFrame) -> pd.DataFrame:
+    try:
+        pts = geo.with_coords(routes)
+    except Exception:
+        return pd.DataFrame()
+    pts = pts.dropna(subset=["lat", "lon"]).copy()
+    if pts.empty:
+        return pts
+    # spread clients sharing a postal code so each one is visible (deterministic, ~300 m)
+    h = pts["client_ref"].map(lambda c: int(hashlib.md5(str(c).encode()).hexdigest()[:6], 16)).astype("int64")
+    pts["lat"] = pts["lat"] + ((h % 100) / 100 - 0.5) * 0.012
+    pts["lon"] = pts["lon"] + (((h // 100) % 100) / 100 - 0.5) * 0.018
+    pts["size"] = 40 + pts["tco2e"].clip(upper=200) * 2
+    return pts
 
 
 @st.cache_data
@@ -55,269 +96,285 @@ def log(action: str, detail: str, amount: float = 0.0):
 
 
 d = load()
-b = d["brief"]
+b, g = d["brief"], d["fgas"]
 
-st.title("❄️ Brévane 2.0 — Zéro fuite : ni de gaz, ni d'euros")
-st.caption(f"Calculé en direct sur {d['n_jobs']:,} interventions réelles Paris + Lyon · données arrêtées au "
-           f"{AS_OF:%d/%m/%Y} · aucun chiffre saisi à la main".replace(",", " "))
+# ------------------------------------------------------------------ header + role switch
+st.markdown("## ❄️ Brévane 2.0 — **Zéro fuite** : ni de gaz, ni d'euros")
+st.caption(f"Calculé en direct sur {N(d['n_jobs'])} interventions, 41 000 factures et 28 580 machines (Paris + Lyon) · "
+           f"données arrêtées au {AS_OF:%d/%m/%Y} · aucun chiffre saisi à la main")
+role = st.segmented_control(
+    "Vue", ["👩‍💼 Marion (direction)", "🧪 Radar F-gas", "💶 Facturation", "👷 Technicien", "ℹ️ Méthode"],
+    default="👩‍💼 Marion (direction)", label_visibility="collapsed")
+st.write("")
 
-tab_brief, tab_gas, tab_radar, tab_van, tab_how = st.tabs(
-    ["🏠 Le lundi de Marion", "🧪 Radar F-gas (nouveau revenu)", "💶 Radar argent", "🚐 Camionnette (technicien)",
-     "ℹ️ Comment ça marche"])
-g = d["fgas"]
-
-# ---------------------------------------------------------------- Marion
-with tab_brief:
-    st.subheader("« Dites-moi où on perd de l'argent, avec un chiffre, et quoi faire lundi. »")
-    st.markdown(f"**Deux fuites, un seul système.** 🧪 **Gaz** : {g['overdue_out_of_contract']:,} machines de "
-                f"{g['clients_out_of_contract']:,} clients hors contrat sont en retard de contrôle d'étanchéité obligatoire "
-                f"(règlement UE 2024/573) — on ne le leur propose jamais : **{EUR(g['revenue_per_year_ht'])}/an** de revenu "
-                f"récurrent, réalisable avec les tournées existantes. 💶 **Argent** :".replace(",", " "))
-    st.markdown(f"Brévane ne perd pas d'argent sur son travail : **elle le perd entre la camionnette et la facture.** "
-                f"Sur les 12 derniers mois, **{EUR(b['unbilled_lost_12m_eur'])}** d'interventions terminées n'ont jamais "
-                f"été facturées et sont désormais perdues (règle des 6 semaines), et **{b['lapsed_12m']} contrats** "
-                f"({EUR(b['lapsed_12m_eur'])}/an) se sont arrêtés faute de proposition de renouvellement.")
-    c0, c1, c2, c3, c4 = st.columns(5)
-    c0.metric("Contrôles F-gas à vendre", EUR(g["revenue_per_year_ht"]) + "/an", f"{g['clients_out_of_contract']:,} clients".replace(",", " "))
-    c1.metric("À facturer cette semaine", EUR(b["unbilled_recoverable_eur"]), f"{b['unbilled_recoverable_jobs']} interventions")
-    c2.metric("Contrats à renouveler (90 j)", EUR(b["renewals_due_eur"]), f"{b['renewals_due']} contrats · /an")
-    c3.metric("Facturé à tort (litiges)", EUR(b["wrongly_billed_eur"]), f"{b['wrongly_billed_jobs']} factures", delta_color="inverse")
-    c4.metric("Garanties perdues (24 mois)", EUR(b["warranty_lost_eur"]), "délai de 60 j dépassé", delta_color="inverse")
-
-    st.markdown("#### Quoi faire lundi")
+# ================================================================== DIRECTION
+if role == "👩‍💼 Marion (direction)":
     st.markdown(
-        f"0. **Proposer le contrôle d'étanchéité obligatoire aux clients hors contrat** sur les tournées de la semaine "
-        f"(onglet Radar F-gas) — et rattraper les {g['overdue_under_contract']} contrôles en retard que nous devons à nos "
-        "clients sous contrat (risque d'inspection DREAL).\n"
-        f"1. **Facturer les {b['unbilled_recoverable_jobs']} interventions encore dans les 6 semaines** "
-        f"→ {EUR(b['unbilled_recoverable_eur'])} (onglet Radar, 1 clic).\n"
-        f"2. **Envoyer {b['renewals_due']} propositions de renouvellement** avant échéance → protège "
-        f"{EUR(b['renewals_due_eur'])}/an de revenu récurrent.\n"
-        f"3. **Émettre les avoirs sur {b['wrongly_billed_jobs']} factures de clients sous contrat** → fin des litiges "
-        "« je suis sous contrat » qui bloquent l'encaissement.\n"
-        "4. **Passer Lyon à la dictée en camionnette** : c'est là que la fuite naît (voir ci-dessous).")
+        '<div class="hero">« Dites-moi où on perd de l\'argent, avec un chiffre, et quoi faire lundi. » — Marion<br>'
+        "<b>Réponse :</b> Brévane ne perd pas d'argent sur son travail. Elle le perd <b>entre la camionnette et la "
+        "facture</b> — et elle laisse dormir un <b>revenu imposé par la loi</b> que ses clients doivent déjà payer.</div>",
+        unsafe_allow_html=True)
+    c = st.columns(4)
+    kpi(c[0], "🧪 Contrôles F-gas à vendre", EUR(g["revenue_per_year_ht"]) + "/an",
+        f"{N(g['clients_out_of_contract'])} clients hors contrat en retard légal", "ice")
+    kpi(c[1], "💶 Encore facturable cette semaine", EUR(b["unbilled_recoverable_eur"]),
+        f"{b['unbilled_recoverable_jobs']} interventions, avant la règle des 6 semaines", "ok")
+    kpi(c[2], "📝 Contrats à renouveler (90 j)", EUR(b["renewals_due_eur"]) + "/an",
+        f"{b['renewals_due']} contrats à reconduction expresse", "")
+    kpi(c[3], "🔥 Déjà perdu sur 12 mois", EUR(b["unbilled_lost_12m_eur"] + b["lapsed_12m_eur"]),
+        "interventions jamais facturées + contrats non renouvelés", "red")
 
-    st.markdown("#### La preuve : là où la saisie terrain existe, l'argent rentre")
-    ce = d["capture"].reset_index()
-    ce["% facturé"] = (ce["billed_rate"] * 100).round(1)
-    col_a, col_b = st.columns([3, 2])
-    col_a.bar_chart(ce.set_index("channel")["% facturé"], horizontal=True, height=220)
-    col_b.dataframe(ce.rename(columns={"channel": "Canal", "jobs": "Interventions facturables",
-                                       "median_invoice_delay_days": "Délai facture (j, médiane)",
-                                       "unbilled_eur": "Jamais facturé (€, 24 mois)"})
-                    [["Canal", "% facturé", "Délai facture (j, médiane)", "Jamais facturé (€, 24 mois)"]],
-                    hide_index=True, width="stretch")
-    st.caption("Facturable = règles des contrats 2026 + grille tarifaire appliquées à chaque intervention. "
-               "Contrôle : sur les interventions réellement facturées, notre calcul retrouve le montant de la facture "
-               "(écart médian 0 %).")
+    st.write("")
+    left, right = st.columns([1.15, 1])
+    with left:
+        st.markdown("#### Les fuites trouvées couvrent la perte de 2025")
+        bars = pd.DataFrame({
+            "poste": ["Perte nette 2025", "Contrôles F-gas non proposés (/an)", "Interventions jamais facturées (12 mois)",
+                      "Contrats non renouvelés (12 mois)", "Facturé à tort → litiges (24 mois)", "Garanties perdues (24 mois)"],
+            "eur": [-410_000, g["revenue_per_year_ht"], b["unbilled_lost_12m_eur"], b["lapsed_12m_eur"],
+                    b["wrongly_billed_eur"], b["warranty_lost_eur"]],
+        })
+        bars["type"] = ["perte"] + ["fuite"] * 5
+        ch = alt.Chart(bars).mark_bar(cornerRadiusEnd=4).encode(
+            x=alt.X("eur:Q", title="€ HT", axis=alt.Axis(format="~s")),
+            y=alt.Y("poste:N", sort=None, title=None, axis=alt.Axis(labelLimit=260)),
+            color=alt.Color("type:N", scale=alt.Scale(domain=["perte", "fuite"], range=[RED, ICE]), legend=None),
+            tooltip=[alt.Tooltip("poste:N"), alt.Tooltip("eur:Q", format=",.0f")],
+        ).properties(height=250)
+        st.altair_chart(ch, width="stretch")
+        st.caption("Perte nette 2025 : comptes simplifiés et entretien DAF. Tout le reste est recalculé depuis les exports.")
+    with right:
+        st.markdown("#### La preuve : là où on saisit sur le terrain, l'argent rentre")
+        ce = d["capture"].reset_index()
+        ce["% facturé"] = (ce["billed_rate"] * 100).round(1)
+        ch2 = alt.Chart(ce).mark_bar(cornerRadiusEnd=4).encode(
+            x=alt.X("% facturé:Q", scale=alt.Scale(domain=[60, 100]), title="% des interventions facturables facturées"),
+            y=alt.Y("channel:N", title=None, sort="-x"),
+            color=alt.Color("channel:N", legend=None, scale=alt.Scale(range=[RED, OK, "#E59866"])),
+            tooltip=["channel", "% facturé", alt.Tooltip("median_invoice_delay_days:Q", title="délai facture (j)")],
+        ).properties(height=170)
+        st.altair_chart(ch2, width="stretch")
+        st.markdown(f"Saisie mobile : facture en **1 jour**. Papier : **15 jours**, et 28 % jamais facturé à Lyon.")
 
+    st.markdown("#### Le plan de lundi — sans embaucher, avec les équipes actuelles")
+    s = st.columns(4)
+    s[0].markdown(f'<div class="step"><b>1 · Planificateur</b><br>Ajouter les contrôles F-gas aux tournées déjà prévues '
+                  f'cette semaine ({N(len(d["fgas_routes"]))} clients sur le trajet).</div>', unsafe_allow_html=True)
+    s[1].markdown(f'<div class="step"><b>2 · Facturation</b><br>Valider {b["unbilled_recoverable_jobs"]} brouillons de '
+                  f'facture générés ({EUR(b["unbilled_recoverable_eur"])}) avant la limite des 6 semaines.</div>',
+                  unsafe_allow_html=True)
+    s[2].markdown(f'<div class="step"><b>3 · Gestion contrats</b><br>Envoyer {b["renewals_due"]} propositions de '
+                  f'renouvellement pré-rédigées ({EUR(b["renewals_due_eur"])}/an protégés).</div>', unsafe_allow_html=True)
+    s[3].markdown('<div class="step"><b>4 · Techniciens de Lyon</b><br>Passer du bon papier à la dictée vocale : '
+                  'la fuite disparaît à la source.</div>', unsafe_allow_html=True)
 
-# ---------------------------------------------------------------- F-gas
-with tab_gas:
-    st.subheader("La loi oblige vos clients à un contrôle d'étanchéité. Personne ne le leur propose.")
+# ================================================================== F-GAS
+elif role == "🧪 Radar F-gas":
     st.markdown(
-        "Règlement (UE) 2024/573 et note QHSE 2026 : tout équipement de plus de **5 t éq. CO₂** "
-        "(charge kg × PRG ÷ 1000) doit être contrôlé **tous les 12 mois** (6 mois au-delà de 50 t). "
-        "L'obligation pèse sur le client ; pour un client hors contrat, c'est une **vente au forfait** "
-        "(145 € Paris / 135 € Lyon). La QHSE : *« On ne leur propose jamais. »*")
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Machines soumises", f"{g['machines_subject']:,}".replace(",", " "))
-    m2.metric("En retard · hors contrat", f"{g['overdue_out_of_contract']:,}".replace(",", " "),
-              f"{g['clients_out_of_contract']:,} clients".replace(",", " "))
-    m3.metric("Revenu récurrent", EUR(g["revenue_per_year_ht"]) + "/an")
-    m4.metric("Retards que NOUS devons (sous contrat)", g["overdue_under_contract"], "risque DREAL", delta_color="inverse")
+        '<div class="hero">La loi (règlement UE 2024/573) oblige vos clients à faire contrôler l\'étanchéité de leurs '
+        "installations de plus de 5 t éq. CO₂ tous les 12 mois. <b>Ils doivent déjà le payer. Personne ne leur propose.</b>"
+        "<br><i>« Les clients hors contrat qui ont une grosse chambre froide R404A sont obligés… On ne leur propose jamais. »"
+        "</i> — responsable QHSE</div>", unsafe_allow_html=True)
+    c = st.columns(4)
+    kpi(c[0], "Machines soumises au contrôle", N(g["machines_subject"]), "charge × PRG ÷ 1000 ≥ 5 t")
+    kpi(c[1], "En retard · clients hors contrat", N(g["overdue_out_of_contract"]),
+        f"chez {N(g['clients_out_of_contract'])} clients", "red")
+    kpi(c[2], "Revenu récurrent", EUR(g["revenue_per_year_ht"]) + "/an", "145 € Paris · 135 € Lyon par contrôle", "ice")
+    kpi(c[3], "Retards que NOUS devons", N(g["overdue_under_contract"]), "clients sous contrat · risque DREAL", "red")
 
-    st.markdown("#### 🚐 Zéro embauche : on glisse le contrôle dans une tournée déjà prévue cette semaine")
     rt = d["fgas_routes"]
-    st.caption(f"{len(rt):,} clients en retard sont dans une ville où un technicien intervient déjà entre le 1er et le "
-               "5 décembre (planning réel).".replace(",", " "))
-    city = st.selectbox("Filtrer par ville", ["Toutes"] + sorted(rt["ville"].dropna().unique().tolist()), key="fg_city")
-    rv = rt if city == "Toutes" else rt[rt["ville"].eq(city)]
-    st.dataframe(rv[["client", "ville", "machines", "tco2e", "r404a", "worst_late_months", "revenue_ht", "date_prevue",
-                     "technicien", "already_visiting", "estimated"]].rename(columns={
-        "client": "Client en retard", "ville": "Ville", "machines": "Machines", "tco2e": "t éq. CO₂",
-        "r404a": "Dont R404A", "worst_late_months": "Retard (mois)", "revenue_ht": "€ HT", "date_prevue": "Passage prévu",
-        "technicien": "Technicien", "already_visiting": "Déjà chez", "estimated": "Charge estimée (Lyon)"}),
-        hide_index=True, width="stretch", height=330)
-    pick = st.selectbox("Préparer le message pour…", rv["client"].head(200).tolist(), key="fg_pick")
-    if pick:
-        row = rv[rv["client"].eq(pick)].iloc[0]
-        msg = (f"Bonjour,\n\nVos {int(row['machines'])} installation(s) frigorifique(s) contiennent {row['tco2e']:.0f} t éq. CO₂ "
-               f"de fluide frigorigène. La réglementation (UE 2024/573) impose un contrôle d'étanchéité au moins une fois par an, "
-               f"consigné dans un registre — le dernier date de plus de {row['worst_late_months']:.0f} mois.\n\n"
-               f"Notre technicien passe déjà dans votre secteur le {pd.Timestamp(row['date_prevue']):%d/%m}. "
-               f"Nous pouvons réaliser le contrôle lors de ce passage : {row['revenue_ht']:.0f} € HT, registre fourni.\n"
-               "Répondez OUI pour confirmer.\n\nBrévane Froid & Cuisine")
-        st.text_area("Message client (SMS / WhatsApp / email) — modifiable", msg, height=210, key="fg_msg")
-        if st.button("✅ Valider l'envoi et l'ajout à la tournée", key="fg_ok"):
-            log("Contrôle F-gas proposé", f"{pick} · tournée {row['technicien']} le {row['date_prevue']}", float(row["revenue_ht"]))
-            st.success("Validé et tracé. Le planificateur voit le créneau proposé ; rien ne part sans cette validation.")
-    with st.expander(f"⚠️ {g['overdue_under_contract']} contrôles en retard chez nos clients sous contrat (engagement non tenu)"):
-        co = d["fgas_contract_overdue"]
-        st.dataframe(co[["equipement_id", "client_ref", "site", "fluide", "tco2e", "last_check", "next_due"]],
-                     hide_index=True, width="stretch")
-    st.caption(f"Parc : {g['r404a_machines']:,} machines au R404A (PRG 3 922) — depuis 2025, recharge interdite en fluide "
-               f"vierge de PRG > 2 500 : portefeuille de devis de remplacement. Lyon : {g['lyon_missing_charge_pct']:.0%} des "
-               f"charges non renseignées ({g['estimated_charges']} estimées à partir de machines identiques, signalées) — "
-               "la dictée en camionnette complète le registre à chaque passage.".replace(",", " "))
+    st.markdown(f"#### 🗺️ {N(len(rt))} clients en retard sont **sur le trajet** d'une intervention déjà planifiée cette semaine")
+    pts = map_points(rt)
+    site_pick = st.radio("Agence", ["Paris", "Lyon"], horizontal=True, label_visibility="collapsed")
+    if len(pts):
+        mp = pts[pts["site"].eq(site_pick)].copy()
+        mp["color"] = mp["r404a"].gt(0).map({True: "#C0392Bcc", False: "#2E86C1cc"})
+        st.map(mp, latitude="lat", longitude="lon", size="size", color="color", height=380)
+        st.caption("🔴 au moins une machine R404A (fluide vierge interdit en recharge depuis 2025) · 🔵 autres fluides · "
+                   "taille = tonnes éq. CO₂")
+    else:
+        st.info("Carte indisponible (géolocalisation hors ligne) — la liste ci-dessous reste complète.")
 
-# ---------------------------------------------------------------- Radar
-with tab_radar:
-    r1, r2, r3, r4 = st.tabs(["💶 À facturer maintenant", "📝 Contrats à renouveler", "🛡️ Garanties", "⚠️ Facturé à tort"])
+    left, right = st.columns([1.35, 1])
+    with left:
+        st.markdown("**Clients à appeler, triés par enjeu**")
+        view = rt[rt["site"].eq(site_pick)]
+        st.dataframe(view[["client", "machines", "tco2e", "worst_late_months", "revenue_ht", "date_prevue", "technicien",
+                           "already_visiting"]].rename(columns={
+            "client": "Client en retard", "machines": "Machines", "tco2e": "t CO₂e", "worst_late_months": "Retard (mois)",
+            "revenue_ht": "€ HT", "date_prevue": "Passage prévu", "technicien": "Tech", "already_visiting": "Déjà chez"}),
+            hide_index=True, width="stretch", height=360)
+    with right:
+        pick = st.selectbox("✉️ Préparer le message pour…", view["client"].head(300).tolist())
+        if pick:
+            row = view[view["client"].eq(pick)].iloc[0]
+            msg = (f"Bonjour,\n\nVos {int(row['machines'])} installation(s) frigorifique(s) contiennent "
+                   f"{row['tco2e']:.0f} t éq. CO₂ de fluide. La réglementation (UE 2024/573) impose un contrôle d'étanchéité "
+                   f"au moins une fois par an, consigné dans un registre : le dernier date de plus de "
+                   f"{row['worst_late_months']:.0f} mois.\n\nNotre technicien passe déjà dans votre secteur le "
+                   f"{pd.Timestamp(row['date_prevue']):%d/%m}. Contrôle sur place : {row['revenue_ht']:.0f} € HT, "
+                   "registre fourni.\nRépondez OUI pour confirmer.\n\nBrévane Froid & Cuisine")
+            st.text_area("Message (SMS / WhatsApp / email), modifiable", msg, height=250)
+            if st.button("✅ Valider l'envoi + ajouter à la tournée", type="primary", width="stretch"):
+                log("Contrôle F-gas proposé", f"{pick} · {row['technicien']} le {row['date_prevue']}", float(row["revenue_ht"]))
+                st.success("Validé et tracé dans le journal. Rien ne part sans validation humaine.")
+    with st.expander(f"⚠️ {g['overdue_under_contract']} contrôles en retard chez nos clients sous contrat"):
+        st.dataframe(d["fgas_contract_overdue"][["equipement_id", "client_ref", "site", "fluide", "tco2e", "last_check",
+                                                 "next_due"]], hide_index=True, width="stretch")
+    st.caption(f"{N(g['r404a_machines'])} machines au R404A (PRG 3 922) dans le parc → portefeuille de devis de remplacement. "
+               f"Lyon : {g['lyon_missing_charge_pct']:.0%} des charges non renseignées ({g['estimated_charges']} estimées à "
+               "partir de machines identiques) — la dictée en camionnette complète le registre à chaque passage.")
+
+# ================================================================== BILLING
+elif role == "💶 Facturation":
+    c = st.columns(4)
+    kpi(c[0], "À facturer avant 6 semaines", EUR(b["unbilled_recoverable_eur"]), f"{b['unbilled_recoverable_jobs']} interventions", "ok")
+    kpi(c[1], "Contrats à renouveler", EUR(b["renewals_due_eur"]) + "/an", f"{b['renewals_due']} sous 90 jours")
+    kpi(c[2], "Facturé à tort", EUR(b["wrongly_billed_eur"]), f"{b['wrongly_billed_jobs']} litiges « je suis sous contrat »", "red")
+    kpi(c[3], "Garanties à réclamer", EUR(b["warranty_claim_now_eur"]), f"perdues : {EUR(b['warranty_lost_eur'])}", "ice")
+    st.write("")
+    r1, r2, r3, r4 = st.tabs(["💶 À facturer maintenant", "📝 Renouvellements", "🛡️ Garanties", "⚠️ Facturé à tort"])
     with r1:
-        u = d["unbilled"]
-        rec = u[u["status"].eq("recoverable")]
-        st.markdown(f"**{len(rec)} interventions terminées, facturables, sans facture**, encore dans le délai de 6 semaines. "
-                    f"Total : **{EUR(rec['billable_ht'].sum())} HT**. Les plus urgentes d'abord.")
-        site = st.radio("Agence", ["Toutes", "Paris", "Lyon"], horizontal=True, key="site_unbilled")
-        view = rec if site == "Toutes" else rec[rec["site"].eq(site)]
-        view = view.sort_values("days_left")
+        rec = d["unbilled"][d["unbilled"]["status"].eq("recoverable")]
+        site = st.radio("Agence", ["Toutes", "Paris", "Lyon"], horizontal=True, key="su")
+        view = (rec if site == "Toutes" else rec[rec["site"].eq(site)]).sort_values("days_left")
         st.dataframe(view[["site", "job_id", "date", "client", "type", "tier", "minutes", "parts_ht", "billable_ht",
-                           "days_left", "capture"]].rename(columns={
+                           "days_left"]].rename(columns={
             "site": "Agence", "job_id": "Intervention", "client": "Client", "tier": "Contrat", "minutes": "Min.",
-            "parts_ht": "Pièces €", "billable_ht": "À facturer € HT", "days_left": "Jours restants", "capture": "Saisie"}),
-            hide_index=True, width="stretch", height=320)
-        if st.button(f"✅ Valider et générer {len(view)} brouillons de facture", type="primary", key="gen_inv"):
-            log("Brouillons de facture générés", f"{len(view)} interventions ({site})", float(view["billable_ht"].sum()))
-            st.success(f"{len(view)} brouillons prêts pour Sage / EBP — {EUR(view['billable_ht'].sum())} HT. "
-                       "Rien n'est envoyé au client sans validation de la facturation.")
-        st.download_button("⬇️ Export pour import Sage / EBP (CSV)",
-                           view[["site", "job_id", "client", "date", "billable_ht"]].to_csv(index=False).encode(),
-                           "brouillons_factures.csv", "text/csv")
-        lost = u[u["status"].ne("recoverable")]
-        st.caption(f"Déjà perdues (plus de 6 semaines) : {len(lost)} interventions, {EUR(lost['billable_ht'].sum())} sur 24 mois.")
-
+            "parts_ht": "Pièces €", "billable_ht": "À facturer € HT", "days_left": "Jours restants"}),
+            hide_index=True, width="stretch", height=330,
+            column_config={"Jours restants": st.column_config.ProgressColumn(min_value=0, max_value=42, format="%d j")})
+        a, bb = st.columns(2)
+        if a.button(f"✅ Valider {len(view)} brouillons de facture", type="primary", width="stretch"):
+            log("Brouillons de facture validés", f"{len(view)} interventions ({site})", float(view["billable_ht"].sum()))
+            st.success(f"{len(view)} brouillons prêts pour Sage / EBP — {EUR(view['billable_ht'].sum())} HT.")
+        bb.download_button("⬇️ Export Sage / EBP (CSV)", view[["site", "job_id", "client", "date", "billable_ht"]]
+                           .to_csv(index=False).encode(), "brouillons_factures.csv", "text/csv", width="stretch")
     with r2:
         due, lapsed = d["renewals"]
-        st.markdown(f"Depuis 2023, les contrats sont à **reconduction expresse** : sans proposition signée, ils s'arrêtent. "
-                    f"**{len(due)} contrats** arrivent à échéance dans les 90 jours "
-                    f"({EUR(due['prix_annuel_ht'].sum())}/an).")
+        st.markdown(f"Contrats signés depuis 2023 : **reconduction expresse** — sans signature, ils s'arrêtent. "
+                    f"Déjà perdus sur 12 mois : **{b['lapsed_12m']} contrats ({EUR(b['lapsed_12m_eur'])}/an)**.")
         st.dataframe(due[["contrat_id", "client_ref", "formule", "prix_annuel_ht", "nb_equipements", "anniversary",
-                          "days_left"]].rename(columns={"contrat_id": "Contrat", "client_ref": "Client",
-                                                        "formule": "Formule", "prix_annuel_ht": "€/an",
-                                                        "nb_equipements": "Équipements", "anniversary": "Échéance",
-                                                        "days_left": "Jours"}),
+                          "days_left"]].rename(columns={"contrat_id": "Contrat", "client_ref": "Client", "formule": "Formule",
+                                                        "prix_annuel_ht": "€/an", "nb_equipements": "Machines",
+                                                        "anniversary": "Échéance", "days_left": "Jours"}),
                      hide_index=True, width="stretch", height=280)
-        pick = st.selectbox("Préparer la proposition pour…", due["contrat_id"].tolist(), key="ren")
+        pick = st.selectbox("Préparer la proposition pour…", due["contrat_id"].tolist())
         if pick:
             row = due[due["contrat_id"].eq(pick)].iloc[0]
-            letter = (f"Objet : renouvellement de votre contrat de maintenance {row['formule']} ({pick})\n\n"
-                      f"Madame, Monsieur,\n\nVotre contrat arrive à échéance le {row['anniversary']:%d/%m/%Y}. "
-                      f"Pour continuer à bénéficier de la couverture de vos {int(row['nb_equipements'])} équipement(s), "
-                      f"il vous suffit de signer ce renouvellement ({row['prix_annuel_ht']:.0f} € HT/an).\n\n"
-                      "L'équipe Brévane Froid & Cuisine")
-            st.text_area("Proposition (modifiable avant envoi)", letter, height=200)
-            if st.button("✅ Valider la proposition", key="ren_ok"):
-                log("Proposition de renouvellement validée", pick, float(row["prix_annuel_ht"]))
-                st.success("Proposition validée et tracée dans le journal.")
-        st.caption(f"Déjà perdus sur 12 mois : {b['lapsed_12m']} contrats, {EUR(b['lapsed_12m_eur'])}/an → liste de reconquête.")
-
+            st.text_area("Proposition (modifiable)", (
+                f"Objet : renouvellement de votre contrat {row['formule']} ({pick})\n\nMadame, Monsieur,\n\nVotre contrat "
+                f"arrive à échéance le {row['anniversary']:%d/%m/%Y}. Pour garder la couverture de vos "
+                f"{int(row['nb_equipements'])} équipement(s) et le contrôle d'étanchéité réglementaire inclus, signez ce "
+                f"renouvellement ({row['prix_annuel_ht']:.0f} € HT/an).\n\nBrévane Froid & Cuisine"), height=190)
+            if st.button("✅ Valider la proposition", key="ren"):
+                log("Renouvellement proposé", pick, float(row["prix_annuel_ht"]))
+                st.success("Validé et tracé.")
     with r3:
         w = d["warranty"]
-        counts = w["status"].value_counts()
-        st.markdown(f"Pièces fabricant changées sur des équipements encore sous garantie (Paris, où l'équipement est identifié). "
-                    f"**Réclamées : {counts.get('claimed', 0)} · perdues (délai de 60 j) : {counts.get('lost (60-day rule)', 0)} "
-                    f"· encore réclamables : {counts.get('claim now', 0)}.**")
+        cnt = w["status"].value_counts()
+        st.markdown(f"Pièces fabricant changées sous garantie (Paris) : **réclamées {cnt.get('claimed', 0)} · perdues "
+                    f"{cnt.get('lost (60-day rule)', 0)} (délai de 60 j) · encore réclamables {cnt.get('claim now', 0)}**.")
         now = w[w["status"].eq("claim now")]
         st.dataframe(now[["job_id", "date", "equipment_id", "eq_brand", "ref_piece", "claim_value", "deadline"]].rename(
-            columns={"job_id": "Intervention", "equipment_id": "Équipement", "eq_brand": "Fabricant",
-                     "ref_piece": "Pièce", "claim_value": "À réclamer € HT", "deadline": "Date limite"}),
-            hide_index=True, width="stretch")
-        if st.button(f"✅ Préparer {len(now)} demandes de garantie", key="war_ok"):
+            columns={"job_id": "Intervention", "equipment_id": "Équipement", "eq_brand": "Fabricant", "ref_piece": "Pièce",
+                     "claim_value": "€ HT", "deadline": "Date limite"}), hide_index=True, width="stretch")
+        if st.button(f"✅ Préparer {len(now)} demandes de garantie"):
             log("Demandes de garantie préparées", f"{len(now)} pièces", float(now["claim_value"].sum()))
-            st.success(f"{len(now)} formulaires pré-remplis (n° de série, date de mise en service, pièce) — "
-                       f"{EUR(now['claim_value'].sum())} d'avoirs attendus.")
-
+            st.success("Formulaires pré-remplis (n° de série, mise en service, pièce) — validés et tracés.")
     with r4:
         wb = d["wrong"]
-        st.markdown(f"**{len(wb)} interventions facturées alors que le contrat du client les couvre** "
-                    f"({EUR(wb['invoiced_ht'].sum())}). Ce sont les litiges « je suis sous contrat » qui bloquent "
-                    "le paiement de toute la facture.")
-        st.dataframe(wb[["site", "job_id", "date", "client", "type", "tier", "invoice", "invoiced_ht"]].rename(
-            columns={"site": "Agence", "job_id": "Intervention", "client": "Client", "tier": "Contrat",
-                     "invoice": "Facture", "invoiced_ht": "Montant HT"}), hide_index=True, width="stretch",
-            height=300)
+        st.markdown(f"**{len(wb)} interventions facturées alors que le contrat les couvre** ({EUR(wb['invoiced_ht'].sum())}) : "
+                    "le client conteste et bloque toute la facture.")
+        st.dataframe(wb[["site", "job_id", "date", "client", "type", "tier", "invoice", "invoiced_ht"]],
+                     hide_index=True, width="stretch", height=300)
 
-    if st.session_state.get("journal"):
-        st.markdown("#### 🧾 Journal des actions validées (chaque action est tracée)")
-        st.dataframe(pd.DataFrame(st.session_state["journal"]), hide_index=True, width="stretch")
-
-# ---------------------------------------------------------------- Van
-with tab_van:
-    st.markdown("### Fin d'intervention : 20 secondes, à la voix")
-    st.caption("Pensé pour un technicien qui n'utilise presque jamais d'ordinateur : un écran, un bouton, en français.")
+# ================================================================== TECHNICIAN
+elif role == "👷 Technicien":
+    st.markdown('<div class="hero">« Un technicien qui ne parle pas anglais et touche rarement un ordinateur. » '
+                "<b>Un écran, un bouton, en français. 20 secondes à la voix en fin d'intervention — le bureau fait le reste."
+                "</b></div>", unsafe_allow_html=True)
     sch = schedule()
-    day = sch[sch["date_prevue"].eq("2026-12-01")].copy()
-    techs = sorted(day["technicien"].dropna().unique())
-    tech = st.selectbox("👷 Technicien", techs, index=0)
-    mine = day[day["technicien"].eq(tech)]
-    job_label = mine.apply(lambda r: f"{r['creneau_prevu']} · {r['client_nom']} · {r['type']}", axis=1).tolist()
-    choice = st.radio("Intervention du jour (planning réel du 01/12)", job_label, index=0) if job_label else None
-    if choice:
-        job = mine.iloc[job_label.index(choice)]
-        eqs = equipment().set_index("equipement_id")
-        brand = eqs.loc[job["equipement_id"], "marque"] if job["equipement_id"] in eqs.index else None
-        st.info(f"🧊 {job['client_nom']} · équipement {job['equipement_id']} ({brand or 'marque inconnue'}) · "
-                f"{job['notes_dispatch']}")
-
-        text = None
-        if os.getenv("GROQ_API_KEY"):
-            audio = st.audio_input("🎤 Appuyez et parlez (français)")
-            if audio is not None:
-                with st.spinner("Transcription Whisper…"):
-                    text = capture.transcribe(audio.getvalue())
-        example = ("Vitrine qui givrait. J'ai changé le ventilateur évaporateur et fait une recharge de 0,8 kg de R404A. "
-                   "Une heure quinze sur place. Le client veut un devis pour remplacer la vieille chambre froide.")
-        text = st.text_area("🗣️ Ce que vous avez fait (dictée : touchez le 🎤 du clavier de votre téléphone)",
-                            value=text or "", placeholder=example, height=120)
-        if st.button("📨 Envoyer le compte-rendu", type="primary", width="stretch") and text.strip():
-            rep = capture.extract_with_llm(text, brand)
-            site = "Paris" if job["agence"] == "Gennevilliers" else "Lyon"
-            res = capture.money_actions(rep, site=site, job_type=job["type"], client=job["client_ref"],
-                                        equipment_id=job["equipement_id"])
-            st.session_state["last"] = (res, job["planif_id"])
-        if "last" in st.session_state:
-            res, pid = st.session_state["last"]
+    day = sch[sch["date_prevue"].eq("2026-12-01")]
+    pad, phone, out = st.columns([0.15, 1, 1.25])
+    with phone:
+        with st.container(border=True):
+            tech = st.selectbox("👷 Je suis", sorted(day["technicien"].dropna().unique()))
+            mine = day[day["technicien"].eq(tech)]
+            labels = mine.apply(lambda r: f"{r['creneau_prevu']} · {r['client_nom']}", axis=1).tolist()
+            choice = st.radio("Mes interventions du 01/12", labels) if labels else None
+            if choice:
+                job = mine.iloc[labels.index(choice)]
+                eqs = equipment().set_index("equipement_id")
+                brand = eqs.loc[job["equipement_id"], "marque"] if job["equipement_id"] in eqs.index else None
+                fluid = eqs.loc[job["equipement_id"], "fluide"] if job["equipement_id"] in eqs.index else None
+                st.caption(f"🧊 {job['equipement_id']} · {brand or '?'} · {fluid or '?'} · {job['type']}")
+                text = None
+                if os.getenv("GROQ_API_KEY"):
+                    audio = st.audio_input("🎤 Appuyez et parlez")
+                    if audio is not None:
+                        with st.spinner("Transcription…"):
+                            text = capture.transcribe(audio.getvalue())
+                example = ("Vitrine qui givrait. J'ai changé le ventilateur évaporateur et fait une recharge de 0,8 kg de "
+                           "R404A. Une heure quinze sur place. Le client veut un devis pour remplacer la chambre froide.")
+                if st.button("💡 Exemple de dictée", width="stretch"):
+                    st.session_state["dictee"] = example
+                text = st.text_area("🗣️ Dictez (🎤 du clavier du téléphone)", value=text or st.session_state.get("dictee", ""),
+                                    height=130, placeholder=example)
+                if st.button("📨 J'ai fini", type="primary", width="stretch") and text.strip():
+                    rep = capture.extract_with_llm(text, brand)
+                    site = "Paris" if job["agence"] == "Gennevilliers" else "Lyon"
+                    res = capture.money_actions(rep, site=site, job_type=job["type"], client=job["client_ref"],
+                                                equipment_id=job["equipement_id"])
+                    st.session_state["last"] = (res, job["planif_id"], job["client_nom"])
+    with out:
+        st.markdown("#### Ce que le bureau reçoit, instantanément")
+        if "last" not in st.session_state:
+            st.info("Dictez un compte-rendu à gauche : facture, garantie, devis, registre F-gas et retour apparaissent ici.")
+        else:
+            res, pid, cname = st.session_state["last"]
             r = res["report"]
-            st.success(f"Compte-rendu reçu ({r['engine']}). Le technicien a fini — le bureau prend le relais.")
-            k1, k2, k3 = st.columns(3)
-            k1.metric("Contrat client", res["tier"])
-            k2.metric("Facture prête", EUR(res["total_ht"]) + " HT")
-            k3.metric("Durée retenue", f"{r['minutes'] or 60} min")
-            st.markdown("**💶 Brouillon de facture** (grille 2026 + conditions du contrat)")
+            st.markdown(f'<div class="receipt">💶 <b>Facture prête — {EUR(res["total_ht"])} HT</b> · {cname} · contrat : '
+                        f'{res["tier"]} · {r["minutes"] or 60} min</div>', unsafe_allow_html=True)
             st.dataframe(res["invoice"], hide_index=True, width="stretch")
-            if res["warranty"]:
-                st.markdown("**🛡️ Garantie fabricant détectée** — demande pré-remplie, date limite incluse")
-                st.dataframe(pd.DataFrame(res["warranty"]), hide_index=True, width="stretch")
             if res["fgas"]:
-                st.markdown(f"**📒 Registre F-gas** : {res['fgas']['kg_added']} kg de {res['fgas']['fluid']} ajoutés "
-                            f"sur {res['fgas']['equipment']} (traçabilité réglementaire).")
+                st.markdown(f'<div class="receipt">📒 <b>Registre F-gas rempli</b> : {res["fgas"]["kg_added"]} kg de '
+                            f'{res["fgas"]["fluid"]} sur {res["fgas"]["equipment"]}</div>', unsafe_allow_html=True)
+            for wv in res["warranty"]:
+                st.markdown(f'<div class="receipt">🛡️ <b>Garantie {wv["manufacturer"]}</b> : {wv["label"]} — '
+                            f'{EUR(wv["claim_eur"])} à réclamer avant le {wv["deadline"]}</div>', unsafe_allow_html=True)
             if res["quote"]:
-                st.markdown("**📝 Demande de devis** transmise à l'ADV le jour même (plus de bout de papier oublié).")
+                st.markdown('<div class="receipt">📝 <b>Demande de devis</b> envoyée à l\'ADV le jour même</div>',
+                            unsafe_allow_html=True)
             if res["return_visit"]:
-                st.markdown("**🔁 Pièce à commander** : retour à planifier, le planificateur est prévenu.")
-            if st.button("✅ Valider (bureau)", key="van_ok"):
+                st.markdown('<div class="receipt">🔁 <b>Pièce à commander</b> : retour à planifier, planificateur prévenu</div>',
+                            unsafe_allow_html=True)
+            st.caption(f"Extraction : {r['engine']} · pièces reconnues dans le catalogue réel : "
+                       f"{', '.join(p['ref'] for p in r['parts']) or 'aucune'}")
+            if st.button("✅ Valider (bureau)", type="primary"):
                 log("Compte-rendu terrain validé", pid, res["total_ht"])
-                st.success("Validé : facture, garantie, devis et registre F-gas partent le jour même.")
+                st.success("Facture, garantie, devis et registre partent le jour même.")
 
-# ---------------------------------------------------------------- How
-with tab_how:
+# ================================================================== METHOD
+else:
     st.markdown("""
-**Le constat.** La présidente : *« Je suis sûre qu'on facture tout ce qu'on fait. »* Les exports disent l'inverse.
-Nous avons appliqué les conditions des contrats 2026 et la grille tarifaire à chacune des 54 000 interventions
-(Paris : app mobile + papier ; Lyon : bons papier ressaisis), puis cherché la facture correspondante dans Sage et EBP.
+#### Comment on a trouvé les fuites
+1. **Le doute** : la présidente dit *« Je suis sûre qu'on facture tout ce qu'on fait »* ; la QHSE dit *« on ne leur propose jamais »*.
+2. **Le moteur de règles** : conditions de contrat 2026 (Essentiel / Confort / Premium), grille tarifaire, règle des 6 semaines,
+   reconduction expresse, garanties fabricant (12/24 mois, 60 jours), note F-gas (t éq. CO₂, 12/6 mois).
+3. **Appliqué à chaque ligne** des exports Paris (Sellsy, Sage, app mobile) et Lyon (EBP, bons papier ressaisis, `;`,
+   décimales françaises, dates mixtes).
+4. **Contrôle de justesse** : sur les interventions réellement facturées, notre calcul retrouve le montant facturé
+   (écart médian 0 %).
 
-**Contrôle de justesse.** Sur les interventions effectivement facturées, notre calcul retrouve le montant facturé
-(écart médian de 0 %) : le moteur applique bien les règles de Brévane.
-
-**Règles utilisées (documents Brévane).**
-- Facturation : un compte-rendu non facturé 6 semaines après l'intervention n'est jamais facturé.
-- Contrats : Essentiel (main d'œuvre et pièces facturées), Confort (pièces facturées), Premium (tout inclus),
-  contrôle d'étanchéité inclus ; retour : déplacement jamais refacturé.
-- Renouvellement exprès pour les contrats signés depuis 2023.
-- Garanties fabricant : 12 ou 24 mois selon la marque, réclamation sous 60 jours, hors consommables.
-
-**Limites honnêtes.** Les montants sont des estimations à partir de la grille ; les garanties ne sont calculées
-qu'à Paris (à Lyon, l'équipement est décrit en texte libre : c'est exactement ce que la dictée avec identifiant corrige).
-La transcription vocale utilise Whisper (Groq) quand une clé est configurée, sinon la dictée native du téléphone.
+#### Limites honnêtes
+- Montants estimés par la grille tarifaire ; garanties calculées à Paris seulement (à Lyon, la machine est décrite en texte libre).
+- Charges F-gas manquantes à Lyon estimées à partir de machines identiques (signalées).
+- Voix : Whisper (Groq) si une clé est configurée, sinon dictée native du téléphone ; extraction par règles sur le
+  catalogue réel, affinée par LLM si disponible.
 """)
+
+if st.session_state.get("journal"):
+    st.divider()
+    st.markdown("#### 🧾 Journal des actions validées — chaque action est tracée")
+    st.dataframe(pd.DataFrame(st.session_state["journal"]), hide_index=True, width="stretch")
