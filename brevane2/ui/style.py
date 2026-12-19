@@ -1,0 +1,126 @@
+"""Shared look of the three surfaces (office, field app, customer channel): sober dark SaaS."""
+
+import streamlit as st
+
+CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap');
+.stApp {background: #0B0F17;}
+header[data-testid="stHeader"] {background: transparent;}
+.block-container {padding-top: 1.1rem; max-width: 1320px;}
+h1, h2, h3, h4 {font-family: Inter, system-ui, sans-serif !important; letter-spacing: -.01em; font-weight: 650 !important;}
+/* top bar */
+.bar {display:flex; align-items:center; gap:18px; padding: 4px 2px 12px 2px; border-bottom: 1px solid #1F2937; margin-bottom: 12px;}
+.logo {display:flex; align-items:center; gap:12px;}
+.logo .mk {width:38px; height:38px; border-radius:10px; display:grid; place-items:center; font: 700 15px Inter; color:#0B0F17; background:#E5E7EB;}
+.logo .t {font: 650 18px/1.1 Inter, sans-serif; color:#E5E7EB;}
+.logo .s {font-size:12.5px; color:#94A3B8; margin-top:3px;}
+.chips {margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;}
+.chip {font: 500 11.5px Inter; color:#94A3B8; border:1px solid #1F2937; background:#111723; padding:6px 10px; border-radius:8px; white-space:nowrap;}
+.chip b {font-family:'JetBrains Mono', monospace; color:#E5E7EB; font-weight:600;}
+.chip.live {border-color:#065F46; background:#052E22; color:#A7F3D0;} .chip.live b {color:#34D399;}
+/* context banner */
+.ctx {display:grid; grid-template-columns: 1fr 1fr 1.05fr; gap:10px; margin: 2px 0 14px;}
+.ctx .p {background:#111723; border:1px solid #1F2937; border-radius:12px; padding:12px 14px; position:relative; overflow:hidden;}
+.ctx .p::before {content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--c);}
+.ctx .h {font: 600 11px Inter; letter-spacing:.08em; text-transform:uppercase; color:#94A3B8;}
+.ctx .tt {font: 600 14px Inter; color:#E5E7EB; margin:4px 0 6px;}
+.ctx .m {display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:#94A3B8;}
+.ctx .m b {font: 600 15px 'JetBrains Mono', monospace; color:#E5E7EB; display:block;}
+/* cards */
+.kpi {background:#111723; border-radius:12px; padding:14px 16px; border:1px solid #1F2937; height:100%;}
+.kpi .lab {font-size:.7rem; color:#94A3B8; text-transform:uppercase; letter-spacing:.08em; font-weight:600;}
+.kpi .val {font: 600 1.7rem/1.15 'JetBrains Mono', monospace; color:#E5E7EB; margin:8px 0 4px; letter-spacing:-.02em;}
+.kpi .sub {font-size:.82rem; color:#94A3B8;}
+.kpi.red .val {color:#F87171;} .kpi.ice .val {color:#60A5FA;} .kpi.ok .val {color:#34D399;}
+.hero {font-size:1rem; line-height:1.55; background:#111723; border:1px solid #1F2937; border-left:3px solid #F87171;
+  padding:12px 16px; border-radius:12px; margin:2px 0 14px 0; color:#CBD5E1;}
+.hero b {color:#F8FAFC;}
+.hero.ice {border-left-color:#60A5FA;}
+.step {background:#111723; border:1px solid #1F2937; border-radius:12px; padding:14px; height:100%; color:#CBD5E1; font-size:.92rem;}
+.step b {color:#E5E7EB;}
+.wf {background:#111723; border:1px solid #1F2937; border-radius:12px; padding:16px; height:100%;}
+.wf .t {font-size:.78rem; color:#94A3B8;} .wf .a {margin:8px 0; font-weight:600; color:#E5E7EB;}
+.wf .g {font: 600 1.35rem 'JetBrains Mono', monospace; color:#34D399; margin-top:6px;} .wf .h {font-size:.78rem; color:#60A5FA;}
+.big {background:#0F1F1A; border:1px solid #065F46; color:#E5E7EB; border-radius:12px; padding:14px 18px; margin:8px 0;}
+.big .n {font: 600 2rem 'JetBrains Mono', monospace; color:#34D399;}
+.receipt {background:#111723; border-radius:10px; padding:11px 14px; margin:8px 0; border:1px solid #1F2937; color:#CBD5E1;}
+/* phone frames (van app + client channel) */
+.st-key-phone, .st-key-wa {max-width:400px; margin:0 auto; background:#0E141F !important; border:9px solid #1E2633 !important;
+  border-radius:40px !important; padding:26px 16px 20px !important; box-shadow: 0 24px 60px rgba(0,0,0,.45); position:relative;}
+.st-key-phone::before, .st-key-wa::before {content:""; position:absolute; top:8px; left:50%; transform:translateX(-50%); width:90px; height:20px; border-radius:20px; background:#000;}
+.st-key-phone button {min-height:50px; font-size:1.02rem !important; border-radius:14px !important;}
+.st-key-phone button[kind="primary"] {min-height:62px; font-size:1.15rem !important; font-weight:700 !important;}
+.st-key-wa {background:#0B141A !important;}
+.wahead {display:flex; align-items:center; gap:10px; padding:4px 2px 12px; border-bottom:1px solid #1F2937; margin-bottom:10px;}
+.wahead .av {width:36px; height:36px; border-radius:50%; display:grid; place-items:center; background:#1F2C34; font: 600 13px Inter; color:#CBD5E1;}
+.wahead .n {font-weight:600; font-size:14px;} .wahead .s {font-size:11.5px; color:#8BA3B3;}
+.msg {max-width:86%; padding:9px 12px 18px; border-radius:12px; margin:6px 0; font-size:13.5px; line-height:1.42; position:relative; animation: pop .3s ease;}
+.msg .tm {position:absolute; right:10px; bottom:4px; font-size:10px; color:rgba(255,255,255,.55);}
+.msg.out {background:#005C4B; margin-left:auto; border-top-right-radius:3px;}
+.msg.in {background:#1F2C34; border-top-left-radius:3px;}
+.msg.sys {background:#111723; border:1px dashed #334155; color:#94A3B8; max-width:100%; text-align:center; font-size:12px; padding:8px 10px;}
+@keyframes pop {from {opacity:0; transform: translateY(4px);} to {opacity:1; transform:none;}}
+.inbox {display:grid; grid-template-columns: 1fr auto; gap:12px; align-items:center; padding:11px 14px 11px 16px; border-radius:10px;
+  background:#111723; border:1px solid #1F2937; position:relative;}
+.inbox::before {content:""; position:absolute; left:0; top:9px; bottom:9px; width:3px; border-radius:3px; background:var(--c, #94A3B8);}
+.inbox .ti {font-weight:600; font-size:14px; color:#E5E7EB;} .inbox .de {font-size:12px; color:#94A3B8; margin-top:2px;}
+.inbox .pf {font: 500 10.5px 'JetBrains Mono', monospace; color:#64748B; margin-top:3px;}
+.inbox .eu {font: 600 15px 'JetBrains Mono', monospace; color:var(--c, #E5E7EB); text-align:right;} .inbox .eu small {display:block; font: 500 10.5px Inter; color:#94A3B8;}
+.done-screen {text-align:center; padding:24px 8px;}
+.done-screen .ok {width:78px; height:78px; margin:0 auto 14px; border-radius:50%; display:grid; place-items:center; font-size:36px; color:#34D399;
+  background:#052E22; border:2px solid #34D399; animation: pop .4s ease;}
+.done-screen h3 {margin:0 0 4px;} .done-screen p {color:#94A3B8; font-size:14px;}
+.slot-new {background:#0F1F1A !important; border:1px solid #065F46 !important;}
+.tour {display:grid; grid-template-columns:70px 1fr; gap:8px 12px; font-size:13px;}
+.tour .h {font: 600 12px 'JetBrains Mono', monospace; color:#94A3B8; padding-top:9px;}
+.tour .c {background:#111723; border:1px solid #1F2937; border-radius:10px; padding:8px 12px;}
+.tour .c b {color:#E5E7EB;} .tour .c span {color:#94A3B8;}
+/* live journey */
+.jr {display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; margin-top:6px;}
+.jr .s {background:#111723; border:1px solid #1F2937; border-radius:12px; padding:12px 14px; min-height:150px; animation: pop .35s ease;}
+.jr .s .n {font: 600 11px Inter; letter-spacing:.08em; color:#94A3B8; text-transform:uppercase;}
+.jr .s .t {font: 600 14px Inter; color:#E5E7EB; margin:4px 0 8px;}
+.jr .s .r {font-size:12.5px; color:#CBD5E1; line-height:1.55;}
+.jr .s .r code, .mono {font: 500 11px 'JetBrains Mono', monospace; color:#94A3B8; background:transparent;}
+.jr .s.on {border-color:#34D399;}
+.cmp {display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px;}
+.cmp div {border:1px solid #1F2937; border-radius:8px; padding:7px 9px; font-size:12px;}
+.cmp .a {color:#F87171;} .cmp .b {color:#34D399;}
+.arch {display:flex; gap:8px; align-items:stretch; flex-wrap:wrap;}
+.arch .b {flex:1; min-width:150px; background:#111723; border:1px solid #1F2937; border-radius:10px; padding:10px 12px; font-size:12.5px; color:#CBD5E1;}
+.arch .b b {display:block; color:#E5E7EB; font-size:13px; margin-bottom:3px;}
+.arch .ar {align-self:center; color:#475569;}
+
+/* mobile: the phone frame becomes the screen */
+@media (max-width: 640px) {
+  .st-key-phone, .st-key-wa {border:0 !important; border-radius:0 !important; box-shadow:none !important; padding:6px 2px !important; max-width:100%;}
+  .st-key-phone::before, .st-key-wa::before {display:none;}
+  .block-container {padding: 0.6rem 0.7rem 2rem !important;}
+  .ctx {grid-template-columns: 1fr;}
+}
+.qr {background:#fff; border-radius:12px; padding:10px; display:inline-block;}
+.qr svg {display:block; width:100%; max-width:150px; height:auto; margin:0 auto;}
+.feedrow {display:grid; grid-template-columns: 62px 1fr auto; gap:10px; align-items:center; padding:8px 12px; border-bottom:1px solid #1F2937; font-size:13px; animation: pop .3s ease;}
+.feedrow .tm {font: 500 11px 'JetBrains Mono', monospace; color:#64748B;}
+.feedrow .src {font: 600 10.5px Inter; color:#94A3B8; text-transform:uppercase; letter-spacing:.06em;}
+.feedrow .eu {font: 600 13px 'JetBrains Mono', monospace;}
+.status {display:inline-block; font: 600 11px Inter; padding:2px 8px; border-radius:99px; border:1px solid #334155; color:#94A3B8;}
+.status.ok {border-color:#065F46; color:#34D399; background:#052E22;}
+.status.wait {border-color:#78350F; color:#FBBF24; background:#2A1A05;}
+/* today hero */
+.today {display:grid; grid-template-columns: 1fr 1.35fr 1fr; gap:12px; margin-bottom:18px;}
+.today .tc {background:#111723; border:1px solid #1F2937; border-radius:14px; padding:16px 18px;}
+.today .lab {font: 600 11px Inter; letter-spacing:.08em; text-transform:uppercase; color:#94A3B8;}
+.today .hn {font: 600 40px/1.1 'JetBrains Mono', monospace; letter-spacing:-.03em; margin:10px 0 6px;}
+.today .sub {font-size:12.5px; color:#94A3B8; line-height:1.5;}
+.bars {margin:12px 0 10px; display:flex; flex-direction:column; gap:10px;}
+.br {display:grid; grid-template-columns: 118px 1fr 52px 92px; gap:10px; align-items:center; font-size:12.5px; color:#CBD5E1;}
+.br .tr {height:10px; background:#1F2937; border-radius:99px; overflow:hidden;} .br .tr div {height:100%; border-radius:99px;}
+.br b {font: 600 14px 'JetBrains Mono', monospace; color:#E5E7EB; text-align:right;} .br em {font-style:normal; color:#94A3B8; font-size:12px;}
+@media (max-width: 900px) {.today {grid-template-columns:1fr;}}
+</style>"""
+
+
+def inject() -> None:
+    st.markdown(CSS, unsafe_allow_html=True)

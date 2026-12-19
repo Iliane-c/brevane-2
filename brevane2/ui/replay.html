@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0B0F17;--card:#111723;--card2:#151C2A;--line:#1F2937;--ink:#E5E7EB;--mut:#94A3B8;--dim:#64748B;
+--cash:#34D399;--dso:#60A5FA;--pipe:#FBBF24;--red:#F87171}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:transparent;color:var(--ink);font-family:Inter,system-ui,-apple-system,sans-serif;overflow:hidden;font-feature-settings:"tnum"}
+.wrap{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:20px 22px;height:100vh;display:flex;flex-direction:column;gap:12px;position:relative;overflow:hidden}
+.top{display:flex;align-items:flex-end;gap:16px}
+.eyebrow{font:600 11px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+h1{font:650 22px/1.2 Inter,sans-serif;letter-spacing:-.01em;margin-top:6px}
+.sub0{color:var(--mut);font-size:13px;margin-top:4px}
+.ctrl{margin-left:auto;display:flex;gap:8px}
+.btn{cursor:pointer;border-radius:10px;font:600 14px Inter;padding:10px 18px;color:#0B0F17;background:var(--ink);border:1px solid var(--ink);white-space:nowrap}
+.btn:hover{background:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.cal{display:grid;grid-template-columns:repeat(30,1fr);gap:3px}
+.cal div{height:30px;border-radius:6px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;
+font:600 11px 'JetBrains Mono',monospace;color:var(--dim);cursor:pointer;transition:background .2s}
+.cal div small{font:500 8px Inter;opacity:.8}
+.cal div.we{opacity:.5}
+.cal div.done{background:var(--card2);color:var(--mut)}
+.cal div.now{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr) 1.1fr;gap:10px}
+.k{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;position:relative;overflow:hidden}
+.k::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c)}
+.k .l{font:600 11px Inter;color:var(--mut);letter-spacing:.04em;text-transform:uppercase}
+.k .v{font:600 26px/1.1 'JetBrains Mono',monospace;margin-top:6px;color:var(--ink);letter-spacing:-.02em}
+.k .s{font-size:11.5px;color:var(--dim);margin-top:4px}
+.k.goal .bar{height:6px;border-radius:99px;background:var(--line);margin-top:10px;overflow:hidden}
+.k.goal .fill{height:100%;width:0;background:var(--ink);transition:width .5s}
+.grid{flex:1;display:grid;grid-template-columns:1.05fr 1fr;gap:12px;min-height:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-height:0}
+.left{display:flex;flex-direction:column;gap:12px;min-height:0}
+.ch-h{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--mut)}
+.leg{display:flex;gap:12px}.leg span{display:flex;align-items:center;gap:6px}.leg i{width:9px;height:9px;border-radius:2px;background:var(--c)}
+.agents{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ag{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--card);transition:border-color .3s}
+.ag .n{font:600 12px Inter;color:var(--ink)}.ag .h{font-size:10.5px;color:var(--dim)}
+.ag .row{display:flex;justify-content:space-between;align-items:baseline;margin-top:5px}
+.ag .c{font:600 15px 'JetBrains Mono',monospace}.ag .e{font:500 11.5px 'JetBrains Mono',monospace;color:var(--c)}
+.ag.fire{border-color:var(--c)}
+.feedwrap{display:flex;flex-direction:column;min-height:0}
+.fh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.fh .t{font:600 14px Inter}.shadow{font:600 10.5px Inter;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:3px 9px}
+.today{font-size:12px;color:var(--mut);margin-bottom:10px}.today b{color:var(--ink)}
+.feed{flex:1;overflow:hidden;display:flex;flex-direction:column;gap:7px;mask-image:linear-gradient(#000 85%,transparent)}
+.ev{display:grid;grid-template-columns:1fr auto;gap:10px;padding:10px 12px 10px 14px;border-radius:10px;background:var(--card2);border:1px solid var(--line);
+position:relative;animation:slide .35s ease-out}
+.ev::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--c)}
+@keyframes slide{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.ev .who{font:600 13px Inter;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ev .who span{color:var(--dim);font-weight:500}
+.ev .lbl{font-size:12px;color:#CBD5E1;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev .pf{font:500 10.5px/1.45 'JetBrains Mono',monospace;color:var(--dim);margin-top:4px}
+.ev .re{font-size:11px;color:var(--red);margin-top:3px}
+.ev .amt{text-align:right;white-space:nowrap}.ev .amt b{font:600 14px 'JetBrains Mono',monospace;color:var(--c);display:block}
+.ev .tag{display:inline-block;font:600 10px Inter;color:var(--c);border:1px solid var(--c);border-radius:99px;padding:1px 7px;margin-top:4px;opacity:.9}
+.ev .who2{font-size:10.5px;color:var(--mut);margin-top:5px}
+.end{position:absolute;inset:0;background:rgba(11,15,23,.94);display:none;align-items:center;justify-content:center;z-index:5}
+.end.on{display:flex;animation:fade .4s}@keyframes fade{from{opacity:0}to{opacity:1}}
+.endc{max-width:880px;text-align:center}.endc h2{font:650 26px/1.3 Inter;margin-top:10px}
+.endc .kk{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px 0 18px}
+.endc .kk div{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--card);text-align:left;border-top:3px solid var(--c)}
+.endc .kk b{display:block;font:600 26px 'JetBrains Mono',monospace;color:var(--ink)}.endc .kk span{font-size:12.5px;color:var(--mut);display:block;margin-top:6px;line-height:1.45}
+.endc p{color:var(--mut);font-size:13.5px;line-height:1.55}
+.intro{margin:auto;text-align:center;color:var(--mut);font-size:13.5px;line-height:1.7;padding:30px 16px}
+.intro .steps{display:flex;gap:8px;justify-content:center;margin-bottom:14px;flex-wrap:wrap}
+.intro .steps span{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--ink);background:var(--card2)}
+</style></head><body>
+<div class="wrap">
+  <div class="top">
+    <div><div class="eyebrow">Replay en mode shadow · exports réels Paris et Lyon · novembre 2026</div>
+      <h1>Novembre rejoué : ce que Brévane OS aurait préparé, jour par jour</h1>
+      <div class="sub0">Chaque ligne cite sa source et la fuite d'origine. Rien n'est écrit dans Sage ou EBP : on compare avec ce qui s'est réellement passé.</div></div>
+    <div class="ctrl"><button class="btn ghost" id="speed">×1</button><button class="btn" id="play">▶ Rejouer novembre</button></div>
+  </div>
+  <div class="cal" id="cal"></div>
+  <div class="kpis">
+    <div class="k" style="--c:var(--cash)"><div class="l">Cash protégé</div><div class="v" id="k-cash">0 €</div><div class="s">jamais facturé, garanties, litiges évités</div></div>
+    <div class="k" style="--c:var(--dso)"><div class="l">Encaissement accéléré</div><div class="v" id="k-dso">0 €</div><div class="s">facturé le jour même au lieu de plusieurs jours après</div></div>
+    <div class="k" style="--c:var(--pipe)"><div class="l">Pipeline créé</div><div class="v" id="k-pipe">0 €</div><div class="s">F-gas, devis rapides, renouvellements</div></div>
+    <div class="k goal" style="--c:var(--ink)"><div class="l">Cash protégé + pipeline vs objectif annuel</div><div class="v" id="k-goal">0 %</div>
+      <div class="bar"><div class="fill" id="fill"></div></div><div class="s" id="tgt"></div></div>
+  </div>
+  <div class="grid">
+    <div class="left">
+      <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0">
+        <div class="ch-h"><span>Cumul sur le mois</span><div class="leg"><span style="--c:var(--cash)"><i></i>Cash protégé</span>
+          <span style="--c:var(--dso)"><i></i>Encaissement accéléré</span><span style="--c:var(--pipe)"><i></i>Pipeline</span></div></div>
+        <svg id="chart" style="width:100%;flex:1;min-height:120px;margin-top:8px;display:block"></svg>
+      </div>
+      <div class="agents" id="agents"></div>
+    </div>
+    <div class="card feedwrap">
+      <div class="fh"><div class="t">Brouillons préparés par les agents</div><div class="shadow">MODE SHADOW · validation humaine</div></div>
+      <div class="today" id="today">&nbsp;</div>
+      <div class="feed" id="feed"></div>
+    </div>
+  </div>
+  <div class="end" id="end"><div class="endc">
+    <div class="eyebrow">Novembre 2026 · rejoué sur les exports réels</div>
+    <h2 id="endh"></h2>
+    <div class="kk">
+      <div style="--c:var(--cash)"><b id="e1"></b><span>de cash protégé : interventions jamais facturées, garanties non réclamées, factures contestées</span></div>
+      <div style="--c:var(--dso)"><b id="e2"></b><span>facturés <b id="e2d" style="display:inline;font:inherit;color:var(--dso)"></b> plus tôt en moyenne : le bon papier ne bloque plus la facture</span></div>
+      <div style="--c:var(--pipe)"><b id="e3"></b><span>de pipeline : contrôles F-gas, devis envoyés le jour même, contrats à renouveler</span></div>
+    </div>
+    <p id="endp"></p>
+    <button class="btn ghost" id="again" style="margin-top:16px">Revoir</button>
+  </div></div>
+</div>
+<script>
+const D = __DATA__;
+const fmt = v => Math.round(v).toLocaleString('fr-FR').replace(/\u202f|\u00a0| /g, '\u00a0') + '\u00a0€';
+const days = D.days, N = days.length, CATS = ['cash', 'dso', 'pipe'];
+const COL = {cash: '#34D399', dso: '#60A5FA', pipe: '#FBBF24'};
+document.getElementById('tgt').textContent = 'objectif plan de sauvegarde : ' + fmt(D.target) + ' par an';
+const cal = document.getElementById('cal');
+days.forEach((d, i) => { const e = document.createElement('div'); const dt = new Date(d.d);
+  e.innerHTML = `${dt.getDate()}<small>${d.dow}</small>`; if (d.dow === 'sam.' || d.dow === 'dim.') e.classList.add('we');
+  e.onclick = () => { stop(); show(i, true); }; cal.appendChild(e); });
+const AGC = {invoice: 'cash', warranty: 'cash', dispute: 'cash', fgas: 'pipe', quote: 'pipe', renewal: 'pipe'};
+const order = ['invoice', 'warranty', 'dispute', 'fgas', 'quote', 'renewal'];
+const agEl = document.getElementById('agents');
+order.forEach(k => agEl.insertAdjacentHTML('beforeend', `<div class="ag" id="ag-${k}" style="--c:${COL[AGC[k]]}"><div class="n">${D.agents[k].n}</div>
+  <div class="h">validé par ${D.agents[k].h}</div><div class="row"><span class="c" id="c-${k}">0</span><span class="e" id="v-${k}"></span></div></div>`));
+const svg = document.getElementById('chart'); let W = 640, H = 200;
+function size() { const r = svg.getBoundingClientRect(); W = Math.max(200, r.width); H = Math.max(100, r.height); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); }
+const maxV = (days[N - 1].cash + days[N - 1].dso + days[N - 1].pipe) * 1.06;
+const x = i => 4 + i * (W - 8) / (N - 1), y = v => H - 18 - v / maxV * (H - 28);
+function band(lo, hi, upto, col) {
+  let top = '', bot = '';
+  for (let i = 0; i <= upto; i++) top += `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(hi(days[i])).toFixed(1)}`;
+  for (let i = upto; i >= 0; i--) bot += `L${x(i).toFixed(1)},${y(lo(days[i])).toFixed(1)}`;
+  return `<path d="${top}${bot}Z" fill="${col}" fill-opacity=".22"/><path d="${top}" fill="none" stroke="${col}" stroke-width="1.8"/>`;
+}
+function drawChart(upto) { size();
+  let g = ''; for (let k = 1; k <= 3; k++) { const v = maxV * k / 3;
+    g += `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#1F2937"/><text x="${W - 4}" y="${y(v) - 4}" fill="#64748B" font-size="10" text-anchor="end">${Math.round(v / 1000)} k€</text>`; }
+  if (upto < 0) { svg.innerHTML = g; return; }
+  svg.innerHTML = g + band(d => 0, d => d.cash, upto, COL.cash) + band(d => d.cash, d => d.cash + d.dso, upto, COL.dso)
+    + band(d => d.cash + d.dso, d => d.cash + d.dso + d.pipe, upto, COL.pipe)
+    + `<text x="6" y="${H - 3}" fill="#64748B" font-size="10">1er nov.</text><text x="${W - 4}" y="${H - 3}" fill="#64748B" font-size="10" text-anchor="end">30 nov.</text>`;
+}
+const tw = {};
+function anim(id, to, ms) { const el = document.getElementById(id); const from = tw[id] || 0; tw[id] = to; const t0 = performance.now();
+  const st = t => { const k = Math.min(1, (t - t0) / ms); el.textContent = fmt(from + (to - from) * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(st); };
+  requestAnimationFrame(st); }
+let cur = -1, timer = null, speed = 1;
+const feed = document.getElementById('feed');
+function card(f) { const c = COL[f.cat]; return `<div class="ev" style="--c:${c}"><div style="min-width:0">
+  <div class="who">${f.c} <span>· ${f.city}</span></div><div class="lbl">${f.n} · ${f.l}</div>
+  <div class="pf">${f.proof}</div><div class="re">Réel : ${f.real}</div></div>
+  <div class="amt"><b>${fmt(f.eur)}${f.ag === 'renewal' ? '/an' : ''}</b><span class="tag">${D.cats[f.cat]}</span><div class="who2">à valider · ${f.h}</div></div></div>`; }
+function show(i, instant) {
+  cur = i; const d = days[i]; const ms = instant ? 1 : 550 / speed;
+  [...cal.children].forEach((c, j) => { c.classList.toggle('done', j < i); c.classList.toggle('now', j === i); });
+  CATS.forEach(c => anim('k-' + c, d[c], ms));
+  const pct = (d.cash + d.pipe) / D.target;
+  document.getElementById('k-goal').textContent = Math.round(pct * 100) + ' %';
+  document.getElementById('fill').style.width = Math.min(100, pct * 100) + '%';
+  const cnt = {}; order.forEach(k => cnt[k] = 0); for (let j = 0; j <= i; j++) for (const [k, n] of Object.entries(days[j].by)) cnt[k] += n;
+  order.forEach(k => { document.getElementById('c-' + k).textContent = cnt[k].toLocaleString('fr-FR');
+    const t = D.by_ag[k] || {n: 0, eur: 0}; document.getElementById('v-' + k).textContent = t.n && cnt[k] ? fmt(t.eur * cnt[k] / t.n) + (k === 'renewal' ? '/an' : '') : '';
+    document.getElementById('ag-' + k).classList.toggle('fire', !!d.by[k]); });
+  const dt = new Date(d.d);
+  document.getElementById('today').innerHTML = `<b>${d.dow} ${dt.getDate()} nov.</b> · ${d.jobs ? d.jobs + ' interventions terminées (Paris ' + d.paris + ', Lyon ' + d.lyon + ')' : 'pas d\'intervention'} · <b>${d.n}</b> brouillons`;
+  drawChart(i);
+  if (!d.feed.length) return;
+  feed.innerHTML = '';
+  if (instant) { d.feed.forEach(f => feed.insertAdjacentHTML('beforeend', card(f))); return; }
+  d.feed.forEach((f, k) => setTimeout(() => { if (cur === i) feed.insertAdjacentHTML('afterbegin', card(f)); }, k * 70 / speed));
+}
+function stop() { clearInterval(timer); timer = null; document.getElementById('play').textContent = '▶ Reprendre'; }
+function finish() { stop(); document.getElementById('play').textContent = '▶ Rejouer novembre';
+  const T = D.totals;
+  document.getElementById('endh').textContent = `En un mois : ${fmt(T.cash)} protégés, ${fmt(T.dso)} encaissés plus tôt et ${fmt(T.pipe)} de pipeline, sans embauche.`;
+  document.getElementById('e1').textContent = fmt(T.cash); document.getElementById('e2').textContent = fmt(T.dso);
+  document.getElementById('e2d').textContent = String(D.dso_days).replace('.', ',') + ' jours'; document.getElementById('e3').textContent = fmt(T.pipe);
+  document.getElementById('endp').textContent = `${D.n_events.toLocaleString('fr-FR')} brouillons sur ${D.n_jobs.toLocaleString('fr-FR')} interventions terminées. ${D.dups} lignes exportées en double neutralisées avant calcul. Là où vos équipes ont facturé, les agents trouvent le même montant dans ${String(D.agree).replace('.', ',')} % des cas (${D.agree_n.toLocaleString('fr-FR')} factures). Chaque brouillon est validé par une personne, puis tracé.`;
+  document.getElementById('end').classList.add('on'); }
+function play() { document.getElementById('end').classList.remove('on');
+  if (timer) { stop(); return; } if (cur >= N - 1) cur = -1;
+  document.getElementById('play').textContent = '❚❚ Pause';
+  const tick = () => { if (cur >= N - 1) { finish(); return; } show(cur + 1, false); };
+  tick(); timer = setInterval(tick, 850 / speed); }
+document.getElementById('play').onclick = play;
+document.getElementById('again').onclick = () => { cur = -1; play(); };
+document.getElementById('speed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; document.getElementById('speed').textContent = '×' + speed;
+  if (timer) { clearInterval(timer); timer = null; play(); } };
+drawChart(-1); window.addEventListener('resize', () => drawChart(cur));
+feed.innerHTML = `<div class="intro"><div class="steps"><span>Intervention terminée</span><span>Rapprochement client, machine, contrat</span><span>Brouillon</span><span>Validation humaine</span></div>
+  ${D.n_jobs.toLocaleString('fr-FR')} interventions réelles de novembre, ${D.n_events.toLocaleString('fr-FR')} fuites détectées.<br>Lancez le replay pour voir chaque brouillon avec sa preuve.</div>`;
+if (D.autoplay) setTimeout(play, 400);
+</script></body></html>
