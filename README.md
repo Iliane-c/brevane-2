@@ -2,6 +2,23 @@
 
 > AI-native operations for **Brévane Froid & Cuisine** (Brévane OS). The technician's “done” is the prompt: agents draft, Brévane's contracts price, a human approves.
 
+## In one minute
+
+Brévane repairs fridges and cold rooms for 5,381 restaurants and hotels, and loses money between the van and the invoice. **Setpoint** turns a technician's "done" into a ready-to-approve invoice, warranty claim or leak-check offer, priced from the customer's real contract. No chatbot: the work people already do is the trigger, the AI only reads, Brévane's contracts set every amount, and a person approves every draft.
+
+| | |
+|---|---|
+| Office (approve) | https://brevane-zero-fuite.streamlit.app |
+| Technician app | https://brevane-zero-fuite.streamlit.app/terrain |
+| Customer channel | https://brevane-zero-fuite.streamlit.app/client |
+
+**What we found in Brévane's data:** Lyon (paper) invoices 72% of jobs within 2 weeks, Paris (app) 97% within 2 days · 1,052 customers had jobs never invoiced · 2,480 customers overdue for a legal F-gas leak check · 1 repair visit in 5 is a return trip.
+
+**November replayed on the real data:** €70,472 of lost money recovered (322 jobs never invoiced, 7 warranty claims, 5 wrong invoices) · €155,467 collected earlier (664 late invoices) · €341,255 of sales nobody made (178 lapsed contracts, 611 F-gas checks assuming half accept, 11 quotes). Lyon: 23% of customers, 57% of the lost money.
+
+![Setpoint architecture](media/setpoint_architecture_1.png)
+![One "done" through the system](media/setpoint_architecture_2.png)
+
 **Kaoly Hackathon · Paris · 19 December 2026 · team The Risers**
 
 | | |
