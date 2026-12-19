@@ -216,6 +216,17 @@ h1, h2, h3, h4 {font-family: Inter, system-ui, sans-serif !important; letter-spa
 .inbox > div {min-width:0;}
 .inbox .pf, .inbox .de {white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 .today .sub {font-size:13px;}
+/* page header + workflow summary (home) */
+.phead {margin: 6px 0 16px;} .phead h2 {font: 650 22px Inter, sans-serif !important; margin:0 !important; padding:0 !important; color:#F1F5F9;}
+.phead p {margin:4px 0 0; color:#94A3B8; font-size:14px;}
+.flow {display:flex; align-items:stretch; gap:6px; margin: 0 0 18px;}
+.flow .fs {flex:1; background:#111723; border:1px solid #1F2937; border-radius:12px; padding:12px 14px; min-width:0;}
+.flow .st {font: 600 10.5px Inter; letter-spacing:.08em; text-transform:uppercase; color:#64748B;}
+.flow .fl {font-size:12.5px; color:#CBD5E1; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.flow .fv {font: 650 24px Inter, sans-serif; color:#F1F5F9; margin-top:6px; font-variant-numeric: tabular-nums;}
+.flow .fsub {font-size:11.5px; color:#94A3B8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.flow .fa {align-self:center; color:#334155; font-size:20px;}
+@media (max-width: 1000px) {.flow {flex-wrap:wrap;} .flow .fa {display:none;} .flow .fs {flex:1 1 30%;}}
 </style>"""
 
 

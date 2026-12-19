@@ -337,6 +337,19 @@ def monthly_volume() -> dict:
     return replay.events(0.5).groupby("ag").size().astype(int).to_dict()
 
 
+@st.cache_data
+def home_counts() -> dict:
+    """The workflow summary of the home page: what waits for an action at each stage of an intervention."""
+    t = truck.tomorrow()
+    bb = leaks.monday_brief()
+    q = pd.read_csv(DATA / "commerce/devis.csv")
+    q = q[q["statut"].eq("a_envoyer")]
+    return {"jobs_tomorrow": int(t["planif_id"].nunique()), "parts_to_load": int((~t["in_van"] & (t["in_shop"] > 0)).sum()),
+            "to_bill_n": bb["unbilled_recoverable_jobs"], "to_bill_eur": bb["unbilled_recoverable_eur"],
+            "quotes_n": int(len(q)), "quotes_eur": float(pd.to_numeric(q["montant_ht"], errors="coerce").sum()),
+            "renew_n": bb["renewals_due"], "renew_eur": bb["renewals_due_eur"], "fgas_n": int(len(fgas.route_fits()))}
+
+
 d = load()
 b, g = d["brief"], d["fgas"]
 
@@ -346,14 +359,37 @@ PCT = lambda v: f"{v:.0%}".replace("%", " %")  # noqa: E731
 st.markdown(f"""<div class="bar">{brand.lockup("Du terrain à la facture, sans ressaisie", 40)}
   <div class="chips"><span class="chip">exports Paris et Lyon au <b>{AS_OF:%d/%m/%Y}</b></span>
   <span class="chip">mode <b>shadow</b> : rien n'est écrit dans Sage ou EBP</span></div></div>""", unsafe_allow_html=True)
-MAIN = ["Aujourd'hui", "Premier passage", "Un seul Brévane", "Novembre rejoué", "Plan de sauvegarde", "Détails"]
-DETAILS = ["Parcours live", "Agents et canal client", "Radar F-gas", "Facturation", "Architecture"]
-main = st.segmented_control("Vue", MAIN, default=MAIN[0], label_visibility="collapsed", key="view") or MAIN[0]
-if main == "Détails":
-    role = st.segmented_control("Détail", DETAILS, default=DETAILS[0], label_visibility="collapsed", key="detail") or DETAILS[0]
+NAV = {  # organised like field-service software: by work object, along the life of an intervention
+    "Accueil": [("À traiter", "En direct")],
+    "Planning": [("Préparation des camions", "Camion"), ("Contrôles F-gas sur la tournée", "Agents et canal client"),
+                 ("Clients en retard F-gas", "Radar F-gas")],
+    "Facturation": [("À facturer et litiges", "Facturation"), ("Du bon papier à la facture", "Parcours live")],
+    "Clients": [("Paris et Lyon réunis", "Pont")],
+    "Pilotage": [("Résultat et trésorerie", "Cockpit Marion"), ("Novembre rejoué", "Replay novembre"),
+                 ("Méthode et garde-fous", "Architecture")],
+}
+PAGE = {  # page title + what you do here, in one line
+    "En direct": ("À traiter", "Ce que les agents ont préparé depuis le terrain. Vous validez, rien ne part sans vous."),
+    "Camion": ("Préparation des camions", "Demain matin, chaque technicien part avec les pièces probables de sa tournée."),
+    "Agents et canal client": ("Contrôles F-gas sur la tournée", "Proposer le contrôle obligatoire aux clients chez qui un technicien passe déjà."),
+    "Radar F-gas": ("Clients en retard F-gas", "Machines soumises au contrôle d'étanchéité, en retard, chez des clients hors contrat."),
+    "Facturation": ("À facturer et litiges", "Factures à émettre avant la limite, contrats à renouveler, garanties, litiges."),
+    "Parcours live": ("Du bon papier à la facture", "Un vrai bon de Lyon, rapproché du client, du contrat et du parc, transformé en facture."),
+    "Pont": ("Paris et Lyon réunis", "Un seul référentiel de clients, de machines, de techniciens et de pièces, sans changer d'ERP."),
+    "Cockpit Marion": ("Résultat et trésorerie", "Ce que Brévane OS rapporte, face à l'objectif du plan de sauvegarde."),
+    "Replay novembre": ("Novembre rejoué", "Les agents rejoués sur le mois réel, comparés à ce qui s'est vraiment passé."),
+    "Architecture": ("Méthode et garde-fous", "Comment c'est construit, ce qui est vérifié, ce que l'IA a le droit de faire."),
+}
+main = st.segmented_control("Section", list(NAV), default="Accueil", label_visibility="collapsed", key="view") or "Accueil"
+subs = NAV[main]
+if len(subs) > 1:
+    sub = st.segmented_control("Page", [s[0] for s in subs], default=subs[0][0], label_visibility="collapsed",
+                               key=f"sub_{main}") or subs[0][0]
 else:
-    role = {"Aujourd'hui": "En direct", "Premier passage": "Camion", "Un seul Brévane": "Pont", "Novembre rejoué": "Replay novembre",
-            "Plan de sauvegarde": "Cockpit Marion"}[main]
+    sub = subs[0][0]
+role = dict(subs)[sub]
+ptitle, psub = PAGE[role]
+st.markdown(f'<div class="phead"><h2>{ptitle}</h2><p>{psub}</p></div>', unsafe_allow_html=True)
 st.write("")
 
 # ================================================================== DIRECTION
@@ -382,20 +418,9 @@ elif role == "Camion":
     rc = truck.returns_cost()
     names_t = replay._techs()
     hit = f"{rc['hit_rate'] * 100:.0f}"
-    st.markdown(f"""<div class="today">
-      <div class="tc"><div class="lab">Interventions qui sont des retours</div><div class="hn" style="color:#F87171">{PCT(rc['share'])}</div>
-        <div class="sub">{N(rc['returns'])} déplacements en plus en 12 mois, pièce manquante{tip(f"{N(rc['returns'])} retours sur {N(rc['visits'])} interventions. Environ {rc['trip_min']:.0f} min de trajet et {rc['onsite_min']:.0f} min sur place, jamais refacturés.")}</div></div>
-      <div class="tc"><div class="lab">Retours qu'on pouvait prévoir</div><div class="hn" style="color:#FBBF24">{hit} %</div>
-        <div class="sub">la bonne pièce était prévisible la veille{tip(f"Test sur {N(rc['returns_tested'])} retours de juin à novembre 2026 : la pièce utilisée faisait partie des {truck.TOP_K} pièces que l'agent aurait proposées, en n'apprenant que sur l'historique d'avant juin.")}</div></div>
-      <div class="tc"><div class="lab">Capacité rendue aux équipes</div><div class="hn" style="color:#34D399">{N(int(round(rc['hours_freed'], -2)))} h</div>
-        <div class="sub">par an, le travail de {rc['fte_freed']:.0f} techniciens, sans embaucher{tip(f"{N(round(rc['tech_hours_year']))} h d'intervention par an et par technicien, mesurées sur leurs trajets et temps sur place.")}</div></div>
-    </div>""", unsafe_allow_html=True)
-    st.markdown('<div class="exline"><span class="lab">Pourquoi</span> « Au premier passage on règle 9 pannes sur 10. Le reste, '
-                'c\'est des pièces spéciales. » Planificateur Paris · « Il n\'y a pas de base de pannes. Tout est dans la tête '
-                'des anciens. » Technicien junior, Lyon</div>', unsafe_allow_html=True)
     st.write("")
     t = truck.tomorrow()
-    st.markdown("##### Préparation des camions pour la tournée du 1er décembre")
+    st.markdown("##### Tournée du mardi 1er décembre")
     st.caption("Chaque soir : les pièces probables de chaque dépannage, vérifiées dans le camion. Le magasinier valide.")
     loaded = {r["ref"] for r in bus.rows(kind="decision", limit=2000) if r["agent"] == "Agent Camion"}
     miss = t[~t["in_van"]]
@@ -428,6 +453,20 @@ elif role == "Camion":
             c2.markdown('<span class="status ok">prêt</span>', unsafe_allow_html=True)
     st.caption(f"{t['planif_id'].nunique() - min(8, t['planif_id'].nunique())} autres dépannages préparés de la même façon. "
                "Les heures libérées servent aux contrôles F-gas déjà sur la tournée.")
+    st.write("")
+    st.markdown("##### Pourquoi préparer les camions")
+    st.markdown(f"""<div class="today">
+      <div class="tc"><div class="lab">Interventions qui sont des retours</div><div class="hn" style="color:#F87171">{PCT(rc['share'])}</div>
+        <div class="sub">{N(rc['returns'])} déplacements en plus en 12 mois, pièce manquante{tip(f"{N(rc['returns'])} retours sur {N(rc['visits'])} interventions. Environ {rc['trip_min']:.0f} min de trajet et {rc['onsite_min']:.0f} min sur place, jamais refacturés.")}</div></div>
+      <div class="tc"><div class="lab">Retours qu'on pouvait prévoir</div><div class="hn" style="color:#FBBF24">{hit} %</div>
+        <div class="sub">la bonne pièce était prévisible la veille{tip(f"Test sur {N(rc['returns_tested'])} retours de juin à novembre 2026 : la pièce utilisée faisait partie des {truck.TOP_K} pièces que l'agent aurait proposées, en n'apprenant que sur l'historique d'avant juin.")}</div></div>
+      <div class="tc"><div class="lab">Capacité rendue aux équipes</div><div class="hn" style="color:#34D399">{N(int(round(rc['hours_freed'], -2)))} h</div>
+        <div class="sub">par an, le travail de {rc['fte_freed']:.0f} techniciens, sans embaucher{tip(f"{N(round(rc['tech_hours_year']))} h d'intervention par an et par technicien, mesurées sur leurs trajets et temps sur place.")}</div></div>
+    </div>""", unsafe_allow_html=True)
+    st.markdown('<div class="exline"><span class="lab">Pourquoi</span> « Au premier passage on règle 9 pannes sur 10. Le reste, '
+                'c\'est des pièces spéciales. » Planificateur Paris · « Il n\'y a pas de base de pannes. Tout est dans la tête '
+                'des anciens. » Technicien junior, Lyon</div>', unsafe_allow_html=True)
+
 
 # ================================================================== ONE BRÉVANE (Paris <-> Lyon bridge)
 elif role == "Pont":
@@ -505,33 +544,25 @@ elif role == "Pont":
           réapprovisionnement. L'agent propose le transfert avant toute commande.</div></div>""", unsafe_allow_html=True)
 
 elif role == "En direct":
-    daily = workflows.total_gain() / sp["working_days_12m"]
-    par, lyo = sp["paris_app_billed_rate"], sp["lyon_billed_rate"]
-    agree_txt = f"{sp['agree_rate'] * 100:.1f}".replace(".", ",")
-    st.markdown(f"""<div class="today">
-      <div class="tc"><div class="lab">Manque à gagner par jour ouvré</div>
-        <div class="hn" style="color:#FBBF24">{EUR(daily)}</div>
-        <div class="sub">de travail qui ne devient pas du chiffre d'affaires{tip(f"6 fuites mesurées sur 12 mois : {EUR(workflows.total_gain())} par an, sur {sp['working_days_12m']} jours d'intervention.")}</div></div>
-      <div class="tc"><div class="lab">La rupture entre le terrain et la facture</div>
-        <div class="bars">
-          <div class="br"><span>Paris · app mobile</span><div class="tr"><div style="width:{par * 100:.0f}%;background:#60A5FA"></div></div>
-            <b>{PCT(par)}</b><em>facturé à J+{sp['paris_app_invoice_delay_days']:.0f}</em></div>
-          <div class="br"><span>Lyon · bon papier</span><div class="tr"><div style="width:{lyo * 100:.0f}%;background:#F87171"></div></div>
-            <b>{PCT(lyo)}</b><em>facturé à J+{sp['lyon_invoice_delay_days']:.0f}</em></div>
-        </div>
-        <div class="sub">À Lyon, le bon papier est ressaisi {sp['lyon_keyed_median_days']:.0f} jours après la visite</div></div>
-      <div class="tc"><div class="lab">Fiabilité</div><div class="hn" style="color:#34D399">{agree_txt} %</div>
-        <div class="sub">d'accord avec vos équipes sur les factures émises{tip(f"Sur {N(sp['agree_n'])} factures réellement émises, le moteur trouve le même montant à 1 € près.")}</div></div>
-    </div>""", unsafe_allow_html=True)
+    hc = home_counts()
+    n_rep = len(bus.rows(kind="report", limit=500))
+    stages = [
+        ("Planning", "Dépannages demain", N(hc["jobs_tomorrow"]), f"{N(hc['parts_to_load'])} pièces à charger"),
+        ("Terrain", "Comptes-rendus reçus", N(n_rep), "en direct des techniciens"),
+        ("Facturation", "À facturer avant la limite", N(hc["to_bill_n"]), EUR(hc["to_bill_eur"])),
+        ("Devis", "Devis à envoyer", N(hc["quotes_n"]), EUR(hc["quotes_eur"])),
+        ("Contrats", "À renouveler sous 90 j", N(hc["renew_n"]), EUR(hc["renew_eur"]) + " / an"),
+        ("F-gas", "Contrôles à proposer", N(hc["fgas_n"]), "clients sur une tournée prévue"),
+    ]
+    st.markdown('<div class="flow">' + '<div class="fa">›</div>'.join(
+        f'<div class="fs"><div class="st">{s}</div><div class="fl">{l_}</div><div class="fv">{v}</div><div class="fsub">{u}</div></div>'
+        for s, l_, v, u in stages) + "</div>", unsafe_allow_html=True)
     live_feed()
 
 # ================================================================== LIVE JOURNEY (one click)
 elif role == "Parcours live":
     cands = live_candidates()
-    st.markdown('<div class="hero ice"><b>Un clic, quatre étapes, sur un vrai bon de Lyon de novembre.</b> '
-                "L'événement terrain est rapproché du client, du contrat, du parc et de la grille 2026 ; un brouillon "
-                "de facture est préparé ; une personne valide en mode shadow (comparaison avec ce qui s'est réellement passé, "
-                "rien n'est écrit dans EBP) ; les compteurs se mettent à jour.</div>", unsafe_allow_html=True)
+    pass
     top = st.columns([2.2, 1, 1, 1], vertical_alignment="bottom")
     pick = top[0].selectbox("Bon d'intervention réel", cands["job_id"].tolist(),
                             format_func=lambda k: f"{k} · {cands.set_index('job_id').loc[k, 'label']}")
@@ -601,9 +632,7 @@ elif role == "Parcours live":
             box(i, n, t, body if done else '<span style="color:#64748B">en attente</span>', on=done)
 
 elif role == "Agents et canal client":
-    st.markdown('<div class="hero ice">Un événement terrain ou calendaire → un <b>agent</b> prépare l\'action qui rapporte → '
-                '<b>une personne valide</b> → c\'est envoyé et <b>tracé</b>. Ici, en direct, sur les données du '
-                f'{AS_OF:%d/%m/%Y}.</div>', unsafe_allow_html=True)
+    pass
     rt = d["fgas_routes"]
     sch = schedule()
     techs = replay._techs()
@@ -668,41 +697,9 @@ elif role == "Agents et canal client":
         kpi(c[1], "Messages envoyés", N(sent), "validés par un humain")
         kpi(c[2], "Contrôles réservés", N(yes), "insérés dans la tournée", "ok")
 
-    st.write("")
-    st.markdown("#### Boîte de validation : ce que les 6 agents ont préparé ce matin")
-    items = inbox_items()
-    done = {r["ref"]: ("ok" if r["status"] == "validé" else "no") for r in bus.rows(kind="decision", limit=1000)
-            if r["ref"] in {it["id"] for it in items}}
-    pending = [it for it in items if it["id"] not in done]
-    ok_eur = sum(it["eur"] for it in items if done.get(it["id"]) == "ok")
-    st.caption(f"{len(pending)} propositions en attente · {EUR(sum(it['eur'] for it in pending))} à valider · "
-               f"{EUR(ok_eur)} déjà validés ce matin")
-    for it in items:
-        status = done.get(it["id"])
-        c1, c2, c3 = st.columns([6, 1, 1], vertical_alignment="center")
-        opacity = "1" if status is None else ".35"
-        tag = "" if status is None else (" · validé" if status == "ok" else " · refusé")
-        col = {"CA": "#34D399", "cash débloqué": "#34D399", "avoir fabricant": "#34D399"}.get(it["kind"], "#FBBF24")
-        c1.markdown(f'<div class="inbox" style="opacity:{opacity};--c:{col}"><div>'
-                    f'<div class="ti">{it["agent"]} · {it["title"]}{tag}</div><div class="de">{it["detail"]} · '
-                    f'à valider par {it["human"]}</div><div class="pf">{it.get("proof", "")}</div></div>'
-                    f'<div class="eu">{EUR(it["eur"])}<small>{it["kind"]}</small></div></div>', unsafe_allow_html=True)
-        if status is None:
-            if c2.button("Valider", key="ok" + it["id"], type="primary", width="stretch"):
-                bus.emit("decision", source="bureau", agent=it["agent"], ref=it["id"], title=f"{it['agent']} · validé · {it['title']}",
-                         detail=f"par {it['human']}", eur=it["eur"], cat="cash" if it["kind"] in ("CA", "cash débloqué", "avoir fabricant") else "pipe",
-                         status="validé")
-                st.rerun()
-            if c3.button("Refuser", key="no" + it["id"], width="stretch"):
-                bus.emit("decision", source="bureau", agent=it["agent"], ref=it["id"], title=f"{it['agent']} · refusé · {it['title']}",
-                         detail=f"par {it['human']}", status="refusé")
-                st.rerun()
 
 elif role == "Cockpit Marion":
-    st.markdown('<div class="hero"><b>Objectif de l\'administratrice judiciaire (CODIR du 19/11) :</b> '
-                f'≈ {EUR(workflows.SAFEGUARD_TARGET_EUR)} de résultat en plus par an et du cash dès le 1er semestre 2027, '
-                f'sans embauche, sans licenciement, sans investissement au-delà de {EUR(facts.capex_limit())}.</div>',
-                unsafe_allow_html=True)
+    pass
     with st.expander("Hypothèses de réalisation, modifiables", expanded=False):
         hc = st.columns(3)
         real = {
