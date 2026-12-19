@@ -119,6 +119,45 @@ h1, h2, h3, h4 {font-family: Inter, system-ui, sans-serif !important; letter-spa
 .br .tr {height:10px; background:#1F2937; border-radius:99px; overflow:hidden;} .br .tr div {height:100%; border-radius:99px;}
 .br b {font: 600 14px 'JetBrains Mono', monospace; color:#E5E7EB; text-align:right;} .br em {font-style:normal; color:#94A3B8; font-size:12px;}
 @media (max-width: 900px) {.today {grid-template-columns:1fr;}}
+/* badges */
+.badge {display:inline-grid; place-items:center; width:30px; height:30px; border-radius:8px; font: 700 11px Inter; letter-spacing:.02em; flex-shrink:0;}
+.badge.cash {background:#052E22; color:#34D399; border:1px solid #065F46;}
+.badge.pipe {background:#2A1A05; color:#FBBF24; border:1px solid #78350F;}
+.inbox.b {grid-template-columns: 30px 1fr auto;}
+.grp {font: 600 11px Inter; letter-spacing:.08em; text-transform:uppercase; margin:14px 0 6px; padding-left:2px;}
+.grp.ok {color:#34D399;} .grp.wait {color:#FBBF24;}
+.empty {border:1px dashed #334155; border-radius:12px; padding:22px; text-align:center; color:#94A3B8; font-size:14px; line-height:1.6;}
+.empty b {color:#E5E7EB;}
+/* ROI table */
+.roit {background:#111723; border:1px solid #1F2937; border-radius:14px; padding:4px 16px;}
+.roi {display:grid; grid-template-columns: 22px 30px 1.6fr 1fr 150px 110px 120px 70px; gap:14px; align-items:center; padding:12px 0; border-bottom:1px solid #1F2937; font-size:13px;}
+.roi:last-child {border-bottom:0;}
+.roi .rk {font: 600 13px 'JetBrains Mono', monospace; color:#64748B;}
+.roi b {color:#E5E7EB;} .roi .de {font-size:11.5px; color:#94A3B8; margin-top:2px;}
+.roi .rbar {height:8px; background:#1F2937; border-radius:99px; overflow:hidden;} .roi .rbar div {height:100%; border-radius:99px;}
+.roi .num {font: 600 15px 'JetBrains Mono', monospace; color:#E5E7EB; text-align:right;} .roi .num.sm {font-size:13px;}
+.roi small, .roi .who small {display:block; font: 400 10.5px Inter; color:#64748B; margin-top:2px;}
+.roi .num small {white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.roi .who {color:#CBD5E1; font-size:12.5px;}
+/* bridge */
+.bridge {display:grid; grid-template-columns: repeat(4, 1fr); gap:12px; margin-bottom:12px;}
+.bc {background:#111723; border:1px solid #1F2937; border-radius:14px; padding:16px;}
+.bc .lab {font: 600 11px Inter; letter-spacing:.08em; text-transform:uppercase; color:#94A3B8;}
+.bc .hn {font: 600 28px/1.1 'JetBrains Mono', monospace; color:#E5E7EB; margin:10px 0;}
+.bc .pair {display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:8px;}
+.bc .pp, .bc .pl {font: 500 10.5px 'JetBrains Mono', monospace; padding:3px 7px; border-radius:6px;}
+.bc .pp {background:#0F1B2E; color:#93C5FD; border:1px solid #1E3A5F;} .bc .pl {background:#2A1212; color:#FCA5A5; border:1px solid #5F1E1E;}
+.bc .ar, .exline .ar {color:#64748B;}
+.bc .sub {font-size:12px; color:#94A3B8; line-height:1.5;}
+.exline {background:#111723; border:1px solid #1F2937; border-left:3px solid #34D399; border-radius:10px; padding:10px 14px; font-size:13px; color:#CBD5E1;}
+.exline .lab {font: 600 10.5px Inter; letter-spacing:.08em; text-transform:uppercase; color:#34D399; margin-right:6px;}
+.exline b {color:#E5E7EB;}
+.acc {display:grid; grid-template-columns: 1.1fr 1.6fr 100px; gap:12px; align-items:center; padding:9px 0; border-bottom:1px solid #1F2937; font-size:13px;}
+.acc b {color:#E5E7EB;} .acc small {display:block; color:#64748B; font-size:11px;}
+.acc .stack {display:flex; height:10px; background:#1F2937; border-radius:99px; overflow:hidden;}
+.acc .num {font: 600 13px 'JetBrains Mono', monospace; text-align:right; color:#E5E7EB;}
+.leg2 {display:flex; gap:14px; font-size:11px; color:#94A3B8; padding:8px 0 4px;} .leg2 i {display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px;}
+@media (max-width: 900px) {.bridge {grid-template-columns: 1fr 1fr;} .roi {grid-template-columns: 22px 30px 1fr 110px;} .roi .rbar, .roi .who, .roi .num.sm {display:none;}}
 </style>"""
 
 

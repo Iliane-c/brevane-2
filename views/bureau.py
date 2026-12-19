@@ -14,7 +14,7 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
-from brevane2 import bus, capture, facts, fgas, flows, geo, leaks, replay, spine, workflows
+from brevane2 import bridge, bus, capture, facts, fgas, flows, geo, leaks, replay, spine, workflows
 from brevane2.data import AS_OF, DATA, equipment, invoices, jobs
 
 RED, INK, ICE, OK, MINT, AMBER, MUT = "#F87171", "#E5E7EB", "#60A5FA", "#34D399", "#34D399", "#FBBF24", "#94A3B8"
@@ -207,10 +207,11 @@ def decide_item(it: dict, ok: bool) -> None:
              eur=it["eur"] if ok else 0.0, cat=cat, status="validé" if ok else "refusé")
 
 
-def row_html(agent, title, detail, proof, eur, cat, eur_label=None):
+def row_html(agent, title, detail, proof, eur, cat, eur_label=None, compact=False):
     col = "#34D399" if cat == "cash" else "#FBBF24"
-    return (f'<div class="inbox" style="--c:{col}"><div><div class="ti">{agent} · {title}</div><div class="de">{detail}</div>'
-            f'<div class="pf">{proof}</div></div><div class="eu">{eur_label or EUR(eur)}<small>'
+    body = (f'<div class="ti">{title}</div><div class="de">{agent} · {detail}</div>'
+            + ("" if compact else f'<div class="pf">{proof}</div>'))
+    return (f'<div class="inbox b" style="--c:{col}">{badge(agent)}<div>{body}</div><div class="eu">{eur_label or EUR(eur)}<small>'
             f'{"cash protégé" if cat == "cash" else "pipeline"}</small></div></div>')
 
 
@@ -230,35 +231,59 @@ def live_feed():
         kpi(c[2], "À valider", N(len(pending) + len(morning)),
             f"{EUR(sum(r['eur'] for r in pending) + sum(i['eur'] for i in morning))} préparés par les agents")
         st.write("")
-        st.markdown("##### À valider")
-        for r in pending:
-            lines = r["data"].get("lines") or []
-            det = f'{r["detail"]} · {r["data"].get("tech_name", "")} · à valider par {r["data"].get("human", "")}'
-            if lines:
-                det += " · " + " · ".join(f"{x['Ligne']} {x['Total HT']:.0f} €" for x in lines[:4])
+        h1, h2 = st.columns([1, 1.25], vertical_alignment="bottom")
+        h1.markdown("##### File de validation")
+        seuil = h2.segmented_control("Seuil d'approbation", [0, 150, 300, 500], default=300, key="seuil",
+                                     format_func=lambda v: f"≤ {v} €")
+        seuil = seuil if seuil is not None else 300
+        low = ("Agent Facture", "Agent Garantie")
+        cands = ([("live", r, r["agent"], r["title"], r["eur"], r["cat"]) for r in pending]
+                 + [("morning", it, it["agent"], it["title"], it["eur"],
+                     "cash" if it["kind"] in ("CA", "cash débloqué", "avoir fabricant") else "pipe") for it in morning])
+        ready = [c_ for c_ in cands if c_[2] in low and 0 < c_[4] <= seuil]
+        check = [c_ for c_ in cands if c_ not in ready]
+        st.caption(f"Règle : brouillons de facture et de garantie de {seuil} € ou moins, conformes au contrat et à la grille, "
+                   "prêts à envoyer en un clic. Au-dessus, ou pour un devis, un contrat ou le F-gas : vérification avec la preuve.")
+        if not cands:
+            st.markdown('<div class="empty"><b>Tout est à jour.</b><br>Aucun brouillon en attente. Le prochain « J\'ai fini » '
+                        "d'un technicien apparaîtra ici.</div>", unsafe_allow_html=True)
+        if ready:
+            st.markdown(f'<div class="grp ok">Prêt à envoyer · {len(ready)} · {EUR(sum(c_[4] for c_ in ready))}</div>',
+                        unsafe_allow_html=True)
+            st.markdown("".join(row_html(c_[2], c_[3], (c_[1]["detail"] if c_[0] == "live" else c_[1]["detail"]), "", c_[4], c_[5],
+                                         compact=True) for c_ in ready), unsafe_allow_html=True)
+            if st.button(f"Tout valider ({len(ready)}, {EUR(sum(c_[4] for c_ in ready))})", type="primary", key="bulk"):
+                for kind_, obj, *_ in ready:
+                    if kind_ == "live":
+                        flows.decide(obj, True, obj["data"].get("human", "Facturation"))
+                    else:
+                        decide_item(obj, True)
+                st.rerun(scope="fragment")
+        if check:
+            st.markdown(f'<div class="grp wait">À vérifier · {len(check)} · {EUR(sum(c_[4] for c_ in check))}</div>',
+                        unsafe_allow_html=True)
+        for kind_, obj, agent, title, eur, cat in check[:6]:
             c1, c2, c3 = st.columns([6, 1, 1], vertical_alignment="center")
-            c1.markdown('<span class="status ok" style="margin-bottom:4px">en direct du terrain</span>'
-                        + row_html(r["agent"], r["title"], det, r["proof"], r["eur"], r["cat"],
-                                   None if r["eur"] else "à chiffrer"), unsafe_allow_html=True)
-            if c2.button("Valider", key=f"lv{r['id']}", type="primary", width="stretch"):
-                flows.decide(r, True, r["data"].get("human", "bureau"))
+            if kind_ == "live":
+                lines = obj["data"].get("lines") or []
+                det = f'{obj["detail"]} · {obj["data"].get("tech_name", "")} · validation {obj["data"].get("human", "")}'
+                if lines:
+                    det += " · " + " · ".join(f"{x['Ligne']} {x['Total HT']:.0f} €" for x in lines[:4])
+                c1.markdown('<span class="status ok" style="margin-bottom:4px">en direct du terrain</span>'
+                            + row_html(agent, title, det, obj["proof"], eur, cat, None if eur else "à chiffrer"),
+                            unsafe_allow_html=True)
+            else:
+                c1.markdown(row_html(agent, title, f'{obj["detail"]} · validation {obj["human"]}', obj.get("proof", ""), eur, cat),
+                            unsafe_allow_html=True)
+            key = f"{kind_}{obj['id']}"
+            if c2.button("Valider", key="v" + key, type="primary", width="stretch"):
+                flows.decide(obj, True, obj["data"].get("human", "bureau")) if kind_ == "live" else decide_item(obj, True)
                 st.rerun(scope="fragment")
-            if c3.button("Refuser", key=f"lr{r['id']}", width="stretch"):
-                flows.decide(r, False, r["data"].get("human", "bureau"))
+            if c3.button("Refuser", key="r" + key, width="stretch"):
+                flows.decide(obj, False, obj["data"].get("human", "bureau")) if kind_ == "live" else decide_item(obj, False)
                 st.rerun(scope="fragment")
-        for it in morning[:5]:
-            c1, c2, c3 = st.columns([6, 1, 1], vertical_alignment="center")
-            cat = "cash" if it["kind"] in ("CA", "cash débloqué", "avoir fabricant") else "pipe"
-            c1.markdown(row_html(it["agent"], it["title"], f'{it["detail"]} · à valider par {it["human"]}', it.get("proof", ""),
-                                 it["eur"], cat), unsafe_allow_html=True)
-            if c2.button("Valider", key=f"mv{it['id']}", type="primary", width="stretch"):
-                decide_item(it, True)
-                st.rerun(scope="fragment")
-            if c3.button("Refuser", key=f"mr{it['id']}", width="stretch"):
-                decide_item(it, False)
-                st.rerun(scope="fragment")
-        if len(morning) > 5:
-            st.caption(f"{len(morning) - 5} autres propositions dans Détails, Agents et canal client.")
+        if len(check) > 6:
+            st.caption(f"{len(check) - 6} autres propositions dans Détails, Agents et canal client.")
     with right:
         q = st.columns(2)
         for col, (label, path) in zip(q, (("Technicien", "terrain"), ("Client", "client"))):
@@ -281,6 +306,26 @@ def live_feed():
             bus.reset()
             st.rerun(scope="fragment")
 
+AG_META = {  # agent key -> (name, initials, category)
+    "invoice": ("Agent Facture", "FA", "cash"), "warranty": ("Agent Garantie", "GA", "cash"),
+    "dispute": ("Agent Anti-litige", "AL", "cash"), "fgas": ("Agent F-gas", "FG", "pipe"),
+    "quote": ("Agent Devis", "DV", "pipe"), "renewal": ("Agent Contrats", "CT", "pipe"),
+}
+AG_BY_NAME = {v[0]: k for k, v in AG_META.items()}
+
+
+def badge(agent: str) -> str:
+    key = AG_BY_NAME.get(agent, agent)
+    name, ini, cat = AG_META.get(key, (agent, agent[:2].upper(), "cash"))
+    return f'<span class="badge {cat}">{ini}</span>'
+
+
+@st.cache_data
+def monthly_volume() -> dict:
+    """Agent proposals in November 2026 (replay), i.e. the volume a human validates each month."""
+    return replay.events(0.5).groupby("ag").size().astype(int).to_dict()
+
+
 d = load()
 b, g = d["brief"], d["fgas"]
 
@@ -292,13 +337,14 @@ st.markdown(f"""<div class="bar"><div class="logo"><div class="mk">B</div><div>
   <div class="s">Chaque intervention terrain devient une facture, un contrat ou une garantie, validée par votre équipe</div></div></div>
   <div class="chips"><span class="chip">exports Paris et Lyon au <b>{AS_OF:%d/%m/%Y}</b></span>
   <span class="chip">mode <b>shadow</b> : rien n'est écrit dans Sage ou EBP</span></div></div>""", unsafe_allow_html=True)
-MAIN = ["Aujourd'hui", "Novembre rejoué", "Plan de sauvegarde", "Détails"]
+MAIN = ["Aujourd'hui", "Un seul Brévane", "Novembre rejoué", "Plan de sauvegarde", "Détails"]
 DETAILS = ["Parcours live", "Agents et canal client", "Radar F-gas", "Facturation", "Architecture"]
 main = st.segmented_control("Vue", MAIN, default=MAIN[0], label_visibility="collapsed", key="view") or MAIN[0]
 if main == "Détails":
     role = st.segmented_control("Détail", DETAILS, default=DETAILS[0], label_visibility="collapsed", key="detail") or DETAILS[0]
 else:
-    role = {"Aujourd'hui": "En direct", "Novembre rejoué": "Replay novembre", "Plan de sauvegarde": "Cockpit Marion"}[main]
+    role = {"Aujourd'hui": "En direct", "Un seul Brévane": "Pont", "Novembre rejoué": "Replay novembre",
+            "Plan de sauvegarde": "Cockpit Marion"}[main]
 st.write("")
 
 # ================================================================== DIRECTION
@@ -322,15 +368,78 @@ if role == "Replay novembre":
                   'le jour même, contrats à reconduction expresse relancés à J-60.</div>', unsafe_allow_html=True)
 
 # ================================================================== LIVE (three surfaces, one journal)
+# ================================================================== ONE BRÉVANE (Paris <-> Lyon bridge)
+elif role == "Pont":
+    bs = bridge.summary()
+    na = bridge.national_accounts()
+    ex = bridge.example()
+    st.markdown('<div class="hero ice"><b>Relier Paris et Lyon sans fusionner les ERP.</b> Sellsy, Sage et EBP restent en place. '
+                'Brévane OS tient la correspondance des clients, des machines, des techniciens et des pièces, et applique '
+                'les mêmes règles aux deux pôles.</div>', unsafe_allow_html=True)
+    pct1 = lambda v: f"{v * 100:.1f}".replace(".", ",") + " %"  # noqa: E731
+    cards = [
+        ("Clients", f"{N(bs['clients_paris'])} + {N(bs['clients_lyon'])}", "CLI-10000", "411LY0100",
+         f"un seul référentiel, {bs['dup_siret']} SIRET en double fusionnés"),
+        ("Machines", pct1(bs["machine_resolved"]), "EQ-220114 sur l'app", "« le frigo cuisine »",
+         f"des bons de Lyon reliés à une machine du parc : {pct1(bs['machine_written'])} numéro écrit, "
+         f"{pct1(bs['machine_deduced'])} déduit (client, type, emplacement)"),
+        ("Techniciens", f"{bs['lyon_techs_mapped']} / {bs['lyon_techs']}", "matricule E051", "initiales RMA",
+         "initiales des bons de Lyon reliées au registre RH"),
+        ("Pièces", pct1(bs["lyon_refs_in_catalog"]), "référence saisie", "référence écrite à la main",
+         f"des {N(bs['lyon_refs_written'])} références écrites sur les bons existent dans le catalogue commun"),
+    ]
+    st.markdown('<div class="bridge">' + "".join(
+        f'<div class="bc"><div class="lab">{t}</div><div class="hn">{v}</div>'
+        f'<div class="pair"><span class="pp">Paris · {p}</span><span class="ar">⇄</span><span class="pl">Lyon · {l_}</span></div>'
+        f'<div class="sub">{s}</div></div>' for t, v, p, l_, s in cards) + "</div>", unsafe_allow_html=True)
+    if ex:
+        st.markdown(f'<div class="exline"><span class="lab">Exemple réel</span> Bon {ex["job_id"]} du {ex["date"]:%d/%m/%Y} : '
+                    f'« {ex["text"]} » <span class="ar">→</span> <b>{ex["equipment_id"]}</b> · {ex["type"]} · {ex["place"]} · '
+                    f'{ex["brand"]} n° {ex["serial"]} · mise en service {ex["since"]:%m/%Y} : <b>encore sous garantie '
+                    f'{ex["warranty"]} mois</b>. Sur papier, cette garantie était invisible.</div>', unsafe_allow_html=True)
+    st.write("")
+    left, right = st.columns([1.45, 1], gap="large")
+    with left:
+        st.markdown(f"#### {bs['chains']} enseignes clientes des deux pôles")
+        st.caption(f"{bs['chain_sites_paris']} sites à Paris et {bs['chain_sites_lyon']} à Lyon, deux systèmes, deux tarifs, "
+                   f"aucune vue d'ensemble · {EUR(bs['chain_ca'])} facturés sur 12 mois")
+        top = na["ca_total"].max()
+        rows = "".join(
+            f'<div class="acc"><div><b>{r.enseigne}</b><small>{r.sites_paris} sites Paris · {r.sites_lyon} Lyon</small></div>'
+            f'<div class="stack"><div style="width:{r.ca_paris / top * 100:.1f}%;background:#60A5FA"></div>'
+            f'<div style="width:{r.ca_lyon / top * 100:.1f}%;background:#F87171"></div></div>'
+            f'<div class="num">{EUR(r.ca_total)}</div></div>' for r in na.head(10).itertuples())
+        st.markdown(f'<div class="kpi" style="padding:8px 14px">{rows}<div class="leg2"><span><i style="background:#60A5FA"></i>'
+                    f'Paris</span><span><i style="background:#F87171"></i>Lyon</span><span>CA facturé sur 12 mois</span></div></div>',
+                    unsafe_allow_html=True)
+        st.markdown('<div class="step" style="margin-top:10px"><b>Ce que ça change.</b> Un compte national par enseigne : un seul '
+                    'contrat cadre, les mêmes prix à Paris et à Lyon, une proposition F-gas pour tout le réseau, un seul '
+                    'interlocuteur.</div>', unsafe_allow_html=True)
+    with right:
+        par, lyo = sp["paris_app_billed_rate"], sp["lyon_billed_rate"]
+        st.markdown("#### Lyon passe à la saisie terrain")
+        st.markdown(f"""<div class="kpi"><div class="lab">Interventions facturables réellement facturées</div>
+          <div class="bars" style="margin-top:14px">
+            <div class="br"><span>Lyon aujourd'hui</span><div class="tr"><div style="width:{lyo * 100:.0f}%;background:#F87171"></div></div>
+              <b>{PCT(lyo)}</b><em>J+{sp['lyon_invoice_delay_days']:.0f}</em></div>
+            <div class="br"><span>Paris, mesuré</span><div class="tr"><div style="width:{par * 100:.0f}%;background:#60A5FA"></div></div>
+              <b>{PCT(par)}</b><em>J+{sp['paris_app_invoice_delay_days']:.0f}</em></div></div>
+          <div class="sub" style="margin-top:8px">Même entreprise, mêmes clients, même grille : la seule différence est la saisie.
+          Lyon reçoit la même page Terrain, sur le téléphone des techniciens, sans licence.</div></div>""", unsafe_allow_html=True)
+        st.write("")
+        st.markdown(f"""<div class="kpi"><div class="lab">Stock partagé</div><div class="val">{N(bs['stock_to_lyon'])}</div>
+          <div class="sub">références en rupture à Vénissieux mais disponibles à Gennevilliers au-delà du seuil de
+          réapprovisionnement. L'agent propose le transfert avant toute commande.</div></div>""", unsafe_allow_html=True)
+
 elif role == "En direct":
     daily = workflows.total_gain() / sp["working_days_12m"]
     par, lyo = sp["paris_app_billed_rate"], sp["lyon_billed_rate"]
     agree_txt = f"{sp['agree_rate'] * 100:.1f}".replace(".", ",")
     st.markdown(f"""<div class="today">
-      <div class="tc"><div class="lab">Ce qui ne rentre pas, chaque jour ouvré</div>
+      <div class="tc"><div class="lab">Manque à gagner par jour ouvré</div>
         <div class="hn" style="color:#FBBF24">{EUR(daily)}</div>
-        <div class="sub">{EUR(workflows.total_gain())} par an mesurés sur 12 mois, sur {sp['working_days_12m']} jours ouvrés.
-        Objectif de la sauvegarde : {EUR(workflows.SAFEGUARD_TARGET_EUR)} par an.</div></div>
+        <div class="sub">6 fuites mesurées sur 12 mois : {EUR(workflows.total_gain())} par an, sur {sp['working_days_12m']} jours
+        d'intervention. Objectif de la sauvegarde : {EUR(workflows.SAFEGUARD_TARGET_EUR)} par an.</div></div>
       <div class="tc"><div class="lab">La rupture entre le terrain et la facture</div>
         <div class="bars">
           <div class="br"><span>Paris · app mobile</span><div class="tr"><div style="width:{par * 100:.0f}%;background:#60A5FA"></div></div>
@@ -552,12 +661,12 @@ elif role == "Cockpit Marion":
             </svg>
             <div class="val" style="color:{color};font-size:1.6rem">+{EUR(run)}/an</div>
             <div class="sub">en régime de croisière · 6 workflows · zéro embauche · chaque action validée par un humain</div>
-            <div class="sub" style="margin-top:10px;color:#EAF2FF">💰 Cash encaissé janvier à juin 2027 : <b>{EUR(plan["eur"].sum())}</b></div>
+            <div class="sub" style="margin-top:10px;color:#EAF2FF">Cash encaissé janvier à juin 2027 : <b>{EUR(plan["eur"].sum())}</b></div>
             </div>''', unsafe_allow_html=True)
     with gr:
-        names = {"fgas": "🧪 Contrôles F-gas", "invoice": "💶 Facture J+0", "renewal": "📝 Renouvellements",
-                 "quote": "⚡ Devis J+0", "warranty": "Garanties", "dispute": "Litiges évités",
-                 "rattrapage": "💶 Rattrapage factures < 6 sem."}
+        names = {"fgas": "Contrôles F-gas", "invoice": "Facture J+0", "renewal": "Renouvellements",
+                 "quote": "Devis J+0", "warranty": "Garanties", "dispute": "Litiges évités",
+                 "rattrapage": "Rattrapage factures < 6 sem."}
         plan["levier"] = plan["workflow"].map(names)
         order = list(workflows.MONTHS)
         bars = alt.Chart(plan).mark_bar().encode(
@@ -568,17 +677,26 @@ elif role == "Cockpit Marion":
         st.markdown("**Cash encaissé au 1er semestre 2027, mois par mois** (montée en charge de janvier à avril)")
         st.altair_chart(bars.properties(height=290), width="stretch")
     st.write("")
-    st.markdown("#### Les 6 workflows automatiques (gain annuel calculé sur vos données)")
+    st.markdown("#### Les 6 agents, classés par ROI")
+    st.caption("Gain annuel calculé sur vos exports · volume = brouillons préparés en novembre 2026 (replay) · "
+               "activation agent par agent, après 2 semaines en mode shadow")
+    vol = monthly_volume()
     wfs = sorted(d["wf"], key=lambda w: -w.gain_eur_year)
-    for row_start in (0, 3):
-        cols = st.columns(3)
-        for col, w in zip(cols, wfs[row_start:row_start + 3]):
-            kind = "€/an CA" if w.gain_kind == "revenue" else "€/an trésorerie"
-            col.markdown(f'<div class="wf"><div class="t">{w.icon} QUAND : {w.trigger}</div>'
-                         f'<div class="a">→ {w.actions}</div><div class="h">👤 {w.human_check}</div>'
-                         f'<div class="g">+{EUR(w.gain_eur_year)}</div><div class="t">{kind} · {w.evidence}</div></div>',
-                         unsafe_allow_html=True)
-        st.write("")
+    top = max(w.gain_eur_year for w in wfs)
+    rows = ""
+    for i, w in enumerate(wfs, 1):
+        name, ini, cat = AG_META[w.key]
+        col = "#34D399" if cat == "cash" else "#FBBF24"
+        rows += (f'<div class="roi"><span class="rk">{i}</span><span class="badge {cat}">{ini}</span>'
+                 f'<div><b>{name}</b><div class="de">{w.trigger}</div></div>'
+                 f'<div class="rbar"><div style="width:{w.gain_eur_year / top * 100:.0f}%;background:{col}"></div></div>'
+                 f'<div class="num">{EUR(w.gain_eur_year)}<small>par an · {w.evidence[:60]}</small></div>'
+                 f'<div class="num sm">{N(vol.get(w.key, 0))}<small>brouillons / mois</small></div>'
+                 f'<div class="who">{w.human_check.split(" valide")[0].split(" confirme")[0]}<small>valide</small></div>'
+                 f'<div><span class="status">shadow</span><small style="display:block;color:#64748B;font-size:11px;margin-top:4px">'
+                 f'activation S{i}</small></div></div>')
+    st.markdown(f'<div class="roit">{rows}</div>', unsafe_allow_html=True)
+    st.write("")
     st.markdown("#### Le plan de lundi, sans embaucher, avec les équipes actuelles")
     s = st.columns(4)
     s[0].markdown(f'<div class="step"><b>1 · Planificateur</b><br>Ajouter les contrôles F-gas aux tournées déjà prévues '
