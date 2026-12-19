@@ -62,7 +62,7 @@ This repository is built so your coding agent catches on in **under 30 seconds**
 - **When & Where:** Saturday, **19 December 2026** · `09:00–21:00 GMT+1` (Build: `10:00–17:30`) · **Albert School**, 18 Rue de Paradis, 75010 Paris ([Luma](https://luma.com/2iwa7ioo))
 - **Format & Prizes:** Teams of 2 · 1 Open Arena · **1st:** Flights to San Francisco (team) · **2nd:** Mac mini each · **3rd:** €300 cash each
 - **Hard Rule #1 (Online Only):** Judges never clone repos to run `npm run dev` or local Python servers. **Localhost-only apps are disqualified.**
-- **Submit 5 items on BuilderBase before `17:30 GMT+1`:**
+- **Submit 5 items on [BuilderBase](https://builderbase.com/event/kaoly-hackathon) before `17:30 GMT+1`:**
   1. **Team Name**
   2. **Public GitHub Repo URL** (your fork/repo with live URL, demo link, and chart in `README.md`)
   3. **Live Frontend / Hosted App URL** (1-click testable online, no login wall)

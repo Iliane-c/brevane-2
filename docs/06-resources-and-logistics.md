@@ -21,7 +21,7 @@
 We use a **WhatsApp Community** (not Discord) for fast, high-signal event communications, mentor pings, and live announcements. Operational links drop on **Friday 18 December**:
 
 - **WhatsApp Community Invite:** Sent to all accepted participants via Luma email
-- **BuilderBase Submission Portal:** Shared in the WhatsApp Community & Luma email
+- **BuilderBase Submission Portal:** [builderbase.com/event/kaoly-hackathon](https://builderbase.com/event/kaoly-hackathon)
 - **Venue Wi-Fi (SSID & Password):** Shared on-site at check-in (`09:00`) and in the private WhatsApp group
 - **Sponsor API Credits & Cloud VM Access:** Shared in the private WhatsApp group before kickoff
 

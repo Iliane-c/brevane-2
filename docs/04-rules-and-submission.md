@@ -20,7 +20,7 @@ What is required:
 
 ## Rule #2 · 5 Required Submission Items on BuilderBase
 
-Every team must submit these **5 items** on **BuilderBase** (link shared via Luma/WhatsApp) before `17:30 GMT+1`:
+Every team must submit these **5 items** on **[BuilderBase](https://builderbase.com/event/kaoly-hackathon)** before `17:30 GMT+1`:
 1. **Team Name**
 2. **Public GitHub Repository URL** (your fork/repo)
 3. **Live Frontend / Hosted App URL** (1-click testable online, zero localhost)
