@@ -14,7 +14,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from brevane2 import capture, fgas, geo, leaks
+from brevane2 import capture, fgas, geo, leaks, workflows
 from brevane2.data import AS_OF, DATA, equipment, jobs
 
 st.set_page_config(page_title="Brévane 2.0 · Zéro fuite", page_icon="❄️", layout="wide")
@@ -40,6 +40,11 @@ st.markdown(f"""
 .step {{background: white; border: 1px solid #ECE6DE; border-radius: 12px; padding: 14px; height: 100%;}}
 .step b {{color: {RED};}}
 .phone {{background: #111; border-radius: 34px; padding: 14px;}}
+.wf {{background: white; border: 1px solid #ECE6DE; border-radius: 14px; padding: 14px 16px; height: 100%;}}
+.wf .t {{font-size: .8rem; color: #6B6B6B;}} .wf .a {{margin: 6px 0; font-weight: 600;}}
+.wf .g {{font-size: 1.5rem; font-weight: 800; color: {OK};}} .wf .h {{font-size: .8rem; color: {ICE};}}
+.big {{background: linear-gradient(90deg,#123 0%,#1F3A4D 100%); color: white; border-radius: 16px; padding: 18px 22px;}}
+.big .n {{font-size: 2.6rem; font-weight: 900; color: #7DFFB2;}}
 .receipt {{background: white; border-radius: 12px; padding: 12px 14px; margin: 8px 0; border: 1px solid #ECE6DE;}}
 </style>""", unsafe_allow_html=True)
 
@@ -65,6 +70,9 @@ def load():
         "fgas": fgas.summary(),
         "fgas_routes": fgas.route_fits(),
         "fgas_contract_overdue": fgas.obligations().query("overdue and under_contract"),
+        "wf": workflows.catalog(),
+        "wf_total": workflows.total_gain(),
+        "quote_table": workflows.quote_speed_gain()[1],
     }
 
 
@@ -102,6 +110,9 @@ b, g = d["brief"], d["fgas"]
 st.markdown("## ❄️ Brévane 2.0 — **Zéro fuite** : ni de gaz, ni d'euros")
 st.caption(f"Calculé en direct sur {N(d['n_jobs'])} interventions, 41 000 factures et 28 580 machines (Paris + Lyon) · "
            f"données arrêtées au {AS_OF:%d/%m/%Y} · aucun chiffre saisi à la main")
+gained = sum(x["montant HT"] for x in st.session_state.get("journal", []))
+if gained:
+    st.success(f"⚡ Cette session : {EUR(gained)} HT déclenchés par des workflows validés")
 role = st.segmented_control(
     "Vue", ["👩‍💼 Marion (direction)", "🧪 Radar F-gas", "💶 Facturation", "👷 Technicien", "ℹ️ Méthode"],
     default="👩‍💼 Marion (direction)", label_visibility="collapsed")
@@ -114,6 +125,23 @@ if role == "👩‍💼 Marion (direction)":
         "<b>Réponse :</b> Brévane ne perd pas d'argent sur son travail. Elle le perd <b>entre la camionnette et la "
         "facture</b> — et elle laisse dormir un <b>revenu imposé par la loi</b> que ses clients doivent déjà payer.</div>",
         unsafe_allow_html=True)
+    st.markdown(f'<div class="big">⚡ Brévane en mode AI-native : chaque événement déclenche un workflow qui rapporte.<br>'
+                f'<span class="n">+{EUR(d["wf_total"])} / an</span> &nbsp;de chiffre d\'affaires récupéré ou créé — '
+                f'<b>sans embaucher</b>, chaque action validée par un humain et tracée. Perte 2025 : −410 000 €.</div>',
+                unsafe_allow_html=True)
+    st.write("")
+    st.markdown("#### ⚡ Les 6 workflows automatiques (gain annuel calculé sur vos données)")
+    wfs = sorted(d["wf"], key=lambda w: -w.gain_eur_year)
+    for row_start in (0, 3):
+        cols = st.columns(3)
+        for col, w in zip(cols, wfs[row_start:row_start + 3]):
+            kind = "€/an CA" if w.gain_kind == "revenue" else "€/an trésorerie"
+            col.markdown(f'<div class="wf"><div class="t">{w.icon} QUAND : {w.trigger}</div>'
+                         f'<div class="a">→ {w.actions}</div><div class="h">👤 {w.human_check}</div>'
+                         f'<div class="g">+{EUR(w.gain_eur_year)}</div><div class="t">{kind} · {w.evidence}</div></div>',
+                         unsafe_allow_html=True)
+        st.write("")
+    st.markdown("#### Cette semaine, concrètement")
     c = st.columns(4)
     kpi(c[0], "🧪 Contrôles F-gas à vendre", EUR(g["revenue_per_year_ht"]) + "/an",
         f"{N(g['clients_out_of_contract'])} clients hors contrat en retard légal", "ice")
@@ -127,18 +155,17 @@ if role == "👩‍💼 Marion (direction)":
     st.write("")
     left, right = st.columns([1.15, 1])
     with left:
-        st.markdown("#### Les fuites trouvées couvrent la perte de 2025")
-        bars = pd.DataFrame({
-            "poste": ["Perte nette 2025", "Contrôles F-gas non proposés (/an)", "Interventions jamais facturées (12 mois)",
-                      "Contrats non renouvelés (12 mois)", "Facturé à tort → litiges (24 mois)", "Garanties perdues (24 mois)"],
-            "eur": [-410_000, g["revenue_per_year_ht"], b["unbilled_lost_12m_eur"], b["lapsed_12m_eur"],
-                    b["wrongly_billed_eur"], b["warranty_lost_eur"]],
-        })
-        bars["type"] = ["perte"] + ["fuite"] * 5
+        st.markdown("#### Ce que rapportent les workflows, face à la perte de 2025")
+        bars = pd.DataFrame({"poste": ["Perte nette 2025"] + [f"{w.icon} {w.key}" for w in wfs],
+                             "eur": [-410_000] + [w.gain_eur_year for w in wfs],
+                             "type": ["perte"] + ["gain"] * len(wfs)})
+        names = {"fgas": "Contrôles F-gas vendus", "invoice": "Facture J+0 à la dictée", "renewal": "Renouvellements J-60",
+                 "quote": "Devis envoyés le jour même", "warranty": "Garanties réclamées", "dispute": "Litiges évités"}
+        bars["poste"] = bars["poste"].map(lambda p: p if p.startswith("Perte") else p[:2] + " " + names[p.split(" ", 1)[1]])
         ch = alt.Chart(bars).mark_bar(cornerRadiusEnd=4).encode(
-            x=alt.X("eur:Q", title="€ HT", axis=alt.Axis(format="~s")),
+            x=alt.X("eur:Q", title="€ HT / an", axis=alt.Axis(format="~s")),
             y=alt.Y("poste:N", sort=None, title=None, axis=alt.Axis(labelLimit=260)),
-            color=alt.Color("type:N", scale=alt.Scale(domain=["perte", "fuite"], range=[RED, ICE]), legend=None),
+            color=alt.Color("type:N", scale=alt.Scale(domain=["perte", "gain"], range=[RED, OK]), legend=None),
             tooltip=[alt.Tooltip("poste:N"), alt.Tooltip("eur:Q", format=",.0f")],
         ).properties(height=250)
         st.altair_chart(ch, width="stretch")
@@ -327,6 +354,8 @@ elif role == "👷 Technicien":
                     res = capture.money_actions(rep, site=site, job_type=job["type"], client=job["client_ref"],
                                                 equipment_id=job["equipement_id"])
                     st.session_state["last"] = (res, job["planif_id"], job["client_nom"])
+                    st.session_state["fired"] = workflows.triggered_by_report(
+                        res, client=job["client_ref"], equipment_id=job["equipement_id"])
     with out:
         st.markdown("#### Ce que le bureau reçoit, instantanément")
         if "last" not in st.session_state:
@@ -337,6 +366,13 @@ elif role == "👷 Technicien":
             st.markdown(f'<div class="receipt">💶 <b>Facture prête — {EUR(res["total_ht"])} HT</b> · {cname} · contrat : '
                         f'{res["tier"]} · {r["minutes"] or 60} min</div>', unsafe_allow_html=True)
             st.dataframe(res["invoice"], hide_index=True, width="stretch")
+            fired = st.session_state.get("fired", [])
+            if fired:
+                tot = sum(f["eur"] for f in fired)
+                st.markdown(f'<div class="big">⚡ Ce compte-rendu a déclenché {len(fired)} workflows : '
+                            f'<span class="n">+{EUR(tot)}</span></div>', unsafe_allow_html=True)
+                for f in fired:
+                    st.markdown(f"- **{f['label']}**" + (f" — {EUR(f['eur'])}" if f["eur"] else ""))
             if res["fgas"]:
                 st.markdown(f'<div class="receipt">📒 <b>Registre F-gas rempli</b> : {res["fgas"]["kg_added"]} kg de '
                             f'{res["fgas"]["fluid"]} sur {res["fgas"]["equipment"]}</div>', unsafe_allow_html=True)
@@ -352,7 +388,8 @@ elif role == "👷 Technicien":
             st.caption(f"Extraction : {r['engine']} · pièces reconnues dans le catalogue réel : "
                        f"{', '.join(p['ref'] for p in r['parts']) or 'aucune'}")
             if st.button("✅ Valider (bureau)", type="primary"):
-                log("Compte-rendu terrain validé", pid, res["total_ht"])
+                fired_total = sum(f["eur"] for f in st.session_state.get("fired", []))
+                log("Compte-rendu terrain validé → workflows déclenchés", pid, fired_total)
                 st.success("Facture, garantie, devis et registre partent le jour même.")
 
 # ================================================================== METHOD
@@ -367,6 +404,11 @@ else:
 4. **Contrôle de justesse** : sur les interventions réellement facturées, notre calcul retrouve le montant facturé
    (écart médian 0 %).
 
+#### Pourquoi « devis le jour même » rapporte
+Devis nés d'une intervention : taux d'acceptation selon le délai d'envoi (exports `commerce/devis.csv`).
+""")
+    st.dataframe(d["quote_table"], hide_index=True)
+    st.markdown("""
 #### Limites honnêtes
 - Montants estimés par la grille tarifaire ; garanties calculées à Paris seulement (à Lyon, la machine est décrite en texte libre).
 - Charges F-gas manquantes à Lyon estimées à partir de machines identiques (signalées).
