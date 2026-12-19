@@ -5,7 +5,7 @@
 :root{--bg:#0B0F17;--card:#111723;--card2:#151C2A;--line:#1F2937;--ink:#E5E7EB;--mut:#94A3B8;--dim:#64748B;
 --cash:#34D399;--dso:#60A5FA;--pipe:#FBBF24;--red:#F87171}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:transparent;color:var(--ink);font-family:Inter,system-ui,-apple-system,sans-serif;overflow:hidden;font-feature-settings:"tnum"}
+body{background:transparent;color:var(--ink);font-family:Inter,system-ui,-apple-system,sans-serif;overflow:hidden;font-variant-numeric:normal}
 .wrap{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:20px 22px;height:100vh;display:flex;flex-direction:column;gap:12px;position:relative;overflow:hidden}
 .top{display:flex;align-items:flex-end;gap:16px}
 .eyebrow{font:600 11px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
@@ -26,7 +26,7 @@ font:600 11px 'JetBrains Mono',monospace;color:var(--dim);cursor:pointer;transit
 .k{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;position:relative;overflow:hidden}
 .k::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c)}
 .k .l{font:600 11px Inter;color:var(--mut);letter-spacing:.04em;text-transform:uppercase}
-.k .v{font:650 26px/1.1 Inter,sans-serif;margin-top:6px;color:var(--ink);letter-spacing:-.02em}
+.k .v{font:650 26px/1.1 Inter,sans-serif;font-variant-numeric:tabular-nums;margin-top:6px;color:var(--ink);letter-spacing:-.02em}
 .k .s{font-size:11.5px;color:var(--dim);margin-top:4px}
 .k.goal .bar{height:6px;border-radius:99px;background:var(--line);margin-top:10px;overflow:hidden}
 .k.goal .fill{height:100%;width:0;background:var(--ink);transition:width .5s}
@@ -70,7 +70,7 @@ position:relative;animation:slide .35s ease-out}
 </style></head><body>
 <div class="wrap">
   <div class="top">
-    <div><div class="eyebrow">Replay en mode shadow · exports réels Paris et Lyon · novembre 2026</div>
+    <div><div class="eyebrow" style="display:flex;align-items:center;gap:8px">__MARK__Replay en mode shadow · exports réels Paris et Lyon · novembre 2026</div>
       <h1>Novembre rejoué : ce que Brévane OS aurait préparé, jour par jour</h1>
       <div class="sub0">Chaque ligne cite sa source et la fuite d'origine. Rien n'est écrit dans Sage ou EBP : on compare avec ce qui s'est réellement passé.</div></div>
     <div class="ctrl"><button class="btn ghost" id="speed">×1</button><button class="btn" id="play">▶ Rejouer novembre</button></div>

@@ -5,7 +5,7 @@ import streamlit as st
 CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap');
-.stApp {background: #0B0F17; font-feature-settings: "tnum" 1, "cv11" 1;}
+.stApp {background: #0B0F17;}
 [data-testid="stHeaderActionElements"], h1 a, h2 a, h3 a, h4 a, h5 a {display:none !important;}
 header[data-testid="stHeader"] {background: transparent;}
 .block-container {padding-top: 1.1rem; max-width: 1320px;}
@@ -187,6 +187,12 @@ h1, h2, h3, h4 {font-family: Inter, system-ui, sans-serif !important; letter-spa
 .ba .eqn {font: 650 18px Inter; color:#E5E7EB; margin-bottom:6px;} .ba .eqn span {font: 500 13px Inter; color:#94A3B8; margin-left:6px;}
 .ba .sub {font-size:12.5px; color:#94A3B8;}
 @media (max-width: 1000px) {.pont {grid-template-columns:1fr;} .pont .paris, .pont .lyon {border-radius:14px;} .lk {grid-template-columns: 1fr auto;} .lk .wire, .lk .pp, .lk .pl {display:none;} .ba {grid-template-columns:1fr;} .ba .arr {display:none;}}
+/* brand */
+.logo .t .os {font: 700 10.5px Inter; letter-spacing:.08em; color:#0F172A; background:#E5E7EB; border-radius:5px; padding:2px 6px; vertical-align:3px; margin-left:4px;}
+.brandbar {display:flex; align-items:center; justify-content:center; gap:8px; font: 500 14px Inter; color:#94A3B8; margin: 2px 0 10px;}
+.brandbar b {color:#E5E7EB; font-weight:650;}
+.wahead .av svg {display:block;}
+.hn, .val, .num, .eu, .sb b, .br b, .lv b, .bc .hn, .roi .num, .acc .num {font-variant-numeric: tabular-nums !important;}
 </style>"""
 
 

@@ -14,6 +14,7 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
+from brevane2.ui import brand
 from brevane2 import bridge, bus, capture, facts, fgas, flows, geo, leaks, replay, spine, workflows
 from brevane2.data import AS_OF, DATA, equipment, invoices, jobs
 
@@ -92,7 +93,7 @@ def replay_html(fgas_accept: float) -> str:
     from pathlib import Path
     p = replay.payload(fgas_accept)
     tpl = (Path(__file__).resolve().parents[1] / "brevane2" / "ui" / "replay.html").read_text(encoding="utf-8")
-    return tpl.replace("__DATA__", json.dumps(p, ensure_ascii=False))
+    return tpl.replace("__DATA__", json.dumps(p, ensure_ascii=False)).replace("__MARK__", brand.mark(18))
 
 
 @st.cache_data
@@ -332,9 +333,7 @@ b, g = d["brief"], d["fgas"]
 # ------------------------------------------------------------------ header + navigation
 sp = d["spine"]
 PCT = lambda v: f"{v:.0%}".replace("%", " %")  # noqa: E731
-st.markdown(f"""<div class="bar"><div class="logo"><div class="mk">B</div><div>
-  <div class="t">Brévane OS</div>
-  <div class="s">Chaque intervention terrain devient une facture, un contrat ou une garantie, validée par votre équipe</div></div></div>
+st.markdown(f"""<div class="bar">{brand.lockup("Chaque intervention terrain devient une facture, un contrat ou une garantie, validée par votre équipe", 40)}
   <div class="chips"><span class="chip">exports Paris et Lyon au <b>{AS_OF:%d/%m/%Y}</b></span>
   <span class="chip">mode <b>shadow</b> : rien n'est écrit dans Sage ou EBP</span></div></div>""", unsafe_allow_html=True)
 MAIN = ["Aujourd'hui", "Un seul Brévane", "Novembre rejoué", "Plan de sauvegarde", "Détails"]
