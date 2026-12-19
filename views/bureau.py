@@ -373,34 +373,46 @@ elif role == "Pont":
     bs = bridge.summary()
     na = bridge.national_accounts()
     ex = bridge.example()
-    st.markdown('<div class="hero ice"><b>Relier Paris et Lyon sans fusionner les ERP.</b> Sellsy, Sage et EBP restent en place. '
-                'Brévane OS tient la correspondance des clients, des machines, des techniciens et des pièces, et applique '
-                'les mêmes règles aux deux pôles.</div>', unsafe_allow_html=True)
+    par, lyo = sp["paris_app_billed_rate"], sp["lyon_billed_rate"]
     pct1 = lambda v: f"{v * 100:.1f}".replace(".", ",") + " %"  # noqa: E731
-    cards = [
-        ("Clients", f"{N(bs['clients_paris'])} + {N(bs['clients_lyon'])}", "CLI-10000", "411LY0100",
-         f"un seul référentiel, {bs['dup_siret']} SIRET en double fusionnés"),
-        ("Machines", pct1(bs["machine_resolved"]), "EQ-220114 sur l'app", "« le frigo cuisine »",
-         f"des bons de Lyon reliés à une machine du parc : {pct1(bs['machine_written'])} numéro écrit, "
-         f"{pct1(bs['machine_deduced'])} déduit (client, type, emplacement)"),
-        ("Techniciens", f"{bs['lyon_techs_mapped']} / {bs['lyon_techs']}", "matricule E051", "initiales RMA",
-         "initiales des bons de Lyon reliées au registre RH"),
-        ("Pièces", pct1(bs["lyon_refs_in_catalog"]), "référence saisie", "référence écrite à la main",
-         f"des {N(bs['lyon_refs_written'])} références écrites sur les bons existent dans le catalogue commun"),
+    links = [
+        ("Clients", "CLI-10000", "411LY0100", 1.0, "1 référentiel", f"{bs['dup_siret']} SIRET en double fusionnés"),
+        ("Machines", "EQ-220114", "« le frigo cuisine »", bs["machine_resolved"], pct1(bs["machine_resolved"]),
+         f"{pct1(bs['machine_written'])} numéro écrit · {pct1(bs['machine_deduced'])} déduit"),
+        ("Techniciens", "E051", "RMA", bs["lyon_techs_mapped"] / max(bs["lyon_techs"], 1),
+         f"{bs['lyon_techs_mapped']} / {bs['lyon_techs']}", "initiales reliées au registre RH"),
+        ("Pièces", "VEVAP-FRI-100", "écrite à la main", bs["lyon_refs_in_catalog"], pct1(bs["lyon_refs_in_catalog"]),
+         f"{N(bs['lyon_refs_written'])} références lues sur les bons"),
     ]
-    st.markdown('<div class="bridge">' + "".join(
-        f'<div class="bc"><div class="lab">{t}</div><div class="hn">{v}</div>'
-        f'<div class="pair"><span class="pp">Paris · {p}</span><span class="ar">⇄</span><span class="pl">Lyon · {l_}</span></div>'
-        f'<div class="sub">{s}</div></div>' for t, v, p, l_, s in cards) + "</div>", unsafe_allow_html=True)
+    rows = "".join(
+        f'<div class="lk"><div class="lt">{t}</div><span class="pp">{p}</span><div class="wire"><i></i></div>'
+        f'<span class="pl">{l_}</span><div class="lv"><b>{v}</b><small>{s}</small>'
+        f'<div class="mini"><div style="width:{r * 100:.0f}%"></div></div></div></div>' for t, p, l_, r, v, s in links)
+    st.markdown(f"""<div class="pont">
+      <div class="side paris"><div class="sn">Paris · Gennevilliers</div><div class="sys">Sellsy · Sage · app mobile</div>
+        <div class="sb"><b>{N(bs['clients_paris'])}</b><small>clients</small></div>
+        <div class="sb"><b>{PCT(par)}</b><small>facturé, à J+{sp['paris_app_invoice_delay_days']:.0f}</small></div></div>
+      <div class="core"><div class="ct"><span class="dot"></span>Brévane OS · couche de liaison<span class="ctr">les ERP restent en place</span></div>
+        {rows}</div>
+      <div class="side lyon"><div class="sn">Lyon · Vénissieux</div><div class="sys">EBP · bons papier</div>
+        <div class="sb"><b>{N(bs['clients_lyon'])}</b><small>clients</small></div>
+        <div class="sb"><b>{PCT(lyo)}</b><small>facturé, à J+{sp['lyon_invoice_delay_days']:.0f}</small></div></div>
+    </div>""", unsafe_allow_html=True)
     if ex:
-        st.markdown(f'<div class="exline"><span class="lab">Exemple réel</span> Bon {ex["job_id"]} du {ex["date"]:%d/%m/%Y} : '
-                    f'« {ex["text"]} » <span class="ar">→</span> <b>{ex["equipment_id"]}</b> · {ex["type"]} · {ex["place"]} · '
-                    f'{ex["brand"]} n° {ex["serial"]} · mise en service {ex["since"]:%m/%Y} : <b>encore sous garantie '
-                    f'{ex["warranty"]} mois</b>. Sur papier, cette garantie était invisible.</div>', unsafe_allow_html=True)
+        until = ex["since"] + pd.DateOffset(months=ex["warranty"])
+        st.markdown(f"""<div class="ba">
+          <div class="b1"><div class="lab">Sur le bon papier · {ex['job_id']} · {ex['date']:%d/%m/%Y}</div>
+            <div class="hand">« {ex['text']} »</div><div class="sub">aucun numéro de machine, garantie impossible à réclamer</div></div>
+          <div class="arr">→</div>
+          <div class="b2"><div class="lab">Dans Brévane OS</div>
+            <div class="eqn">{ex['equipment_id']} <span>{ex['type']} · {ex['place']}</span></div>
+            <div class="sub">{ex['brand']} n° {ex['serial']} · mise en service {ex['since']:%m/%Y} ·
+            <b style="color:#34D399">sous garantie jusqu'en {until:%m/%Y}</b></div></div>
+        </div>""", unsafe_allow_html=True)
     st.write("")
     left, right = st.columns([1.45, 1], gap="large")
     with left:
-        st.markdown(f"#### {bs['chains']} enseignes clientes des deux pôles")
+        st.markdown(f"##### {bs['chains']} enseignes clientes des deux pôles")
         st.caption(f"{bs['chain_sites_paris']} sites à Paris et {bs['chain_sites_lyon']} à Lyon, deux systèmes, deux tarifs, "
                    f"aucune vue d'ensemble · {EUR(bs['chain_ca'])} facturés sur 12 mois")
         top = na["ca_total"].max()
@@ -408,7 +420,7 @@ elif role == "Pont":
             f'<div class="acc"><div><b>{r.enseigne}</b><small>{r.sites_paris} sites Paris · {r.sites_lyon} Lyon</small></div>'
             f'<div class="stack"><div style="width:{r.ca_paris / top * 100:.1f}%;background:#60A5FA"></div>'
             f'<div style="width:{r.ca_lyon / top * 100:.1f}%;background:#F87171"></div></div>'
-            f'<div class="num">{EUR(r.ca_total)}</div></div>' for r in na.head(10).itertuples())
+            f'<div class="num">{EUR(r.ca_total)}</div></div>' for r in na.head(8).itertuples())
         st.markdown(f'<div class="kpi" style="padding:8px 14px">{rows}<div class="leg2"><span><i style="background:#60A5FA"></i>'
                     f'Paris</span><span><i style="background:#F87171"></i>Lyon</span><span>CA facturé sur 12 mois</span></div></div>',
                     unsafe_allow_html=True)
@@ -417,7 +429,7 @@ elif role == "Pont":
                     'interlocuteur.</div>', unsafe_allow_html=True)
     with right:
         par, lyo = sp["paris_app_billed_rate"], sp["lyon_billed_rate"]
-        st.markdown("#### Lyon passe à la saisie terrain")
+        st.markdown("##### Lyon passe à la saisie terrain")
         st.markdown(f"""<div class="kpi"><div class="lab">Interventions facturables réellement facturées</div>
           <div class="bars" style="margin-top:14px">
             <div class="br"><span>Lyon aujourd'hui</span><div class="tr"><div style="width:{lyo * 100:.0f}%;background:#F87171"></div></div>
